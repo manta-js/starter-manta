@@ -8,7 +8,7 @@ export function amount(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Medusa returned an unavailable price or total")
   return value
 }
-export function productImage(value: string, backend = process.env.MEDUSA_BACKEND_URL || process.env.MANTA_BACKEND_URL): string {
+export function productImage(value: string, backend = process.env.MEDUSA_BACKEND_URL): string {
   const image = value.trim()
   if (!image) return ""
   try {

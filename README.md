@@ -96,7 +96,7 @@ The **Manta variables** configure the theme's mode and signed session cookies. T
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Use a publishable Store key, never an Admin key. Keep `.env.local` out of Git. The previous `MANTA_BACKEND_URL`, `MANTA_PUBLISHABLE_KEY`, `MANTA_REGION_ID` and `MANTA_SALES_CHANNEL_ID` names remain accepted for existing installations; the Medusa names take precedence.
+Use a publishable Store key, never an Admin key. Keep `.env.local` out of Git.
 
 ### 4. Start
 
