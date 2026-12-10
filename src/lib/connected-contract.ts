@@ -1,7 +1,7 @@
 import type { Address, CartLine, CommercialRecord, Mode, Order, Product } from "./data"
 export type Company = { id: string; name: string; initials: string }
 export type Customer = { id: string; firstName: string; lastName: string; email: string; phone?: string }
-export type PublicConfig = { mode: Mode; deployments: Partial<Record<Mode, string>> }
+export type PublicConfig = { mode: Mode }
 export type Snapshot = {
   mode: Mode
   guestOrderRecovery: boolean

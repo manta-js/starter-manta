@@ -11,7 +11,7 @@ test('every company buyer can use explicit team routes without a role field', ()
   assert.throws(()=>companyRequest('company_a','revokeInvitation',{invitationId:'../inv'}))
 })
 test('team pagination reads members beyond the first hundred and refuses incomplete responses',async()=> {
-  const calls=[]
+  const calls: [number, number][]=[]
   const rows=await listCompanyResourcePages(async(offset,limit)=>{calls.push([offset,limit]);return {rows:Array.from({length:offset===0?100:1},(_,i)=>offset+i),count:101}})
   assert.equal(rows.length,101)
   assert.deepEqual(calls,[[0,100],[100,100]])

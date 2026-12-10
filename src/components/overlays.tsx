@@ -32,52 +32,6 @@ import { Toaster } from "@/components/ui/sonner"
 import { EmptyPanel, ProductPhoto, Quantity, QuoteRequest } from "./shared"
 import { CartRecoveryWidget } from "./recovery"
 
-export function PrototypeBar() {
-  const demo = useDemo()
-  return (
-    <div
-      className="sticky top-0 z-50 border-b bg-neutral-950 text-white"
-      data-testid="prototype-bar"
-    >
-      <div className="page-width flex h-10 items-center justify-between gap-3">
-        <div className="hidden items-center gap-3 sm:flex">
-          <span className="text-xs font-medium tracking-wide">MANTA · MEDUSA</span>
-          <span className="hidden text-xs text-neutral-400 lg:inline">Connected test environment</span>
-        </div>
-        <div
-          className="flex items-center rounded-md bg-white/10 p-0.5"
-          role="group"
-          aria-label="Store environment"
-        >
-          {(
-            [
-              ["b2c", "B2C"],
-              ["mixed", "B2C + B2B"],
-              ["b2b", "B2B"],
-            ] as const
-          ).map(([mode, label]) => (
-            <Button
-              key={mode}
-              disabled={demo.busy || !demo.deployments[mode] || mode === demo.mode}
-              size="xs"
-              variant={mode === demo.mode ? "secondary" : "ghost"}
-              aria-pressed={mode === demo.mode}
-              className={
-                mode === demo.mode
-                  ? "bg-white text-black hover:bg-white"
-                  : "text-neutral-300 hover:bg-white/10 hover:text-white"
-              }
-              onClick={() => demo.changeMode(mode)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-
-      </div>
-    </div>
-  )
-}
 export function Overlays() {
   const demo = useDemo()
   return (

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { clearPrivateTokenMemory } from "@/hooks/use-private-token"
 import { invitationLoginDestination } from "./auth-navigation"
-import type { Address, AccountState, CartLine, CommercialRecord, Mode } from "./data"
+import type { Address, AccountState, CartLine, CommercialRecord } from "./data"
 import type { PublicConfig as PublicCommerceConfig, Snapshot } from "./connected-contract"
 
 type Reply = { snapshot: Snapshot; result?: { orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string } }
@@ -209,10 +209,6 @@ function useDemoValue(config: PublicCommerceConfig) {
     if (!current?.companies.some((item) => item.id === id) || mode === "b2c") return
     go(`/business/${encodeURIComponent(id)}/catalog`)
   }
-  const changeMode = (mode: Mode) => {
-    const destination = config.deployments[mode]
-    if (destination) window.location.assign(destination)
-  }
   const lines = current?.cart.lines ?? []
   return {
     connected: true,
@@ -221,7 +217,6 @@ function useDemoValue(config: PublicCommerceConfig) {
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},
     recovery, loadRecoveryCarts, selectRecoveryCart, discardRecovery, acceptInvitation, prepareCheckout,
     mode,
-    deployments: config.deployments,
     guestOrderRecovery: current?.guestOrderRecovery ?? false,
     ready, busy, error, pathname, company, companyMatch, scope, business, signedIn,
     customer: current?.customer ?? null,
@@ -251,7 +246,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     shipping: current?.cart.shipping ?? 0,
     total: current?.cart.total ?? 0,
     cartOpen, setCartOpen, searchOpen, setSearchOpen, workspaceOpen, setWorkspaceOpen,
-    go, href, switchCompany, changeMode, refresh, login, register, signOut,
+    go, href, switchCompany, refresh, login, register, signOut,
     add, updateQuantity, placeOrder, recoverGuestOrder, requestQuote, updateRecord, prepareOffer, updateAddress,
   }
 }

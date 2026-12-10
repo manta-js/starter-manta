@@ -7,9 +7,8 @@
     "build": "next build --webpack",
     "start": "next start -H 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "test": "node --test tests/*.test.mjs src/lib/server/*.test.mjs",
-    "seed:export": "node scripts/export-seed.mjs"
+    "lint": "eslint . --flag unstable_native_nodejs_ts_config --max-warnings 0",
+    "test": "node --test tests/*.test.ts src/lib/server/*.test.ts"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",

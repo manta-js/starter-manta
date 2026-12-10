@@ -7,7 +7,7 @@ import { canShop } from "@/lib/commerce"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { BusinessShell, StoreShell } from "./shells"
-import { Overlays, PrototypeBar } from "./overlays"
+import { Overlays } from "./overlays"
 import {
   AddressPage,
   CommercialPage,
@@ -126,7 +126,6 @@ function Router() {
       >
         Skip to content
       </a>
-      <PrototypeBar />
       {business ? (
         <BusinessShell>{content}</BusinessShell>
       ) : (

@@ -374,7 +374,7 @@ export function StoreShell({
   identityOnly?: boolean
 }) {
   return (
-    <div className="flex min-h-[calc(100dvh-40px)] flex-col">
+    <div className="flex min-h-dvh flex-col">
       <StoreHeader identityOnly={identityOnly} />
       <main id="main" className="min-w-0 flex-1">
         {children}
@@ -514,7 +514,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
     )[part] ?? "Company account"
   return (
     <>
-      <Sidebar collapsible="offcanvas" className="top-10 h-[calc(100svh-40px)] border-r">
+      <Sidebar collapsible="offcanvas" className="border-r">
         <SidebarHeader className="gap-6 px-4 pt-6 pb-3">
           <div className="flex items-center gap-3 px-2">
             <Brand href={demo.href("/catalog")} />
@@ -578,7 +578,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         className="min-w-0 bg-neutral-50/60"
         data-testid="business-layout"
       >
-        <header className="sticky top-10 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 sm:px-6 lg:px-8">
           <SidebarTrigger className="md:hidden" aria-label="Open workspace navigation" />
           <div className="mr-auto md:hidden">
             <Brand href={demo.href("/catalog")} />
@@ -639,7 +639,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
 }
 export function BusinessShell({ children }: { children: ReactNode }) {
   return (
-    <SidebarProvider className="min-h-[calc(100svh-40px)]">
+    <SidebarProvider>
       <WorkspaceFrame>{children}</WorkspaceFrame>
     </SidebarProvider>
   )

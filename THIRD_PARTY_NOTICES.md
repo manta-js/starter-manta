@@ -28,4 +28,4 @@ THE SOFTWARE.
 
 ## Manta source and demo assets
 
-The Manta-specific source and original bundled demo images are distributed under the repository MIT license. The Manta name and logo identify the demo brand; this license does not grant trademark rights. Font files retain the licenses shipped alongside them.
+The Manta-specific source and original bundled demo images are distributed under the repository MIT license. Font files retain the licenses shipped alongside them.
