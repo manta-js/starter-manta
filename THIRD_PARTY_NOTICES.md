@@ -25,3 +25,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+## Manta source and demo assets
+
+The Manta-specific source and original bundled demo images are distributed under the repository MIT license. The Manta name and logo identify the demo brand; this license does not grant trademark rights. Font files retain the licenses shipped alongside them.
