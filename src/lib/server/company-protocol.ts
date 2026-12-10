@@ -1,0 +1,294 @@
+/** Explicit Company routes: the client never supplies an upstream URL. */
+export type Company = { id: string; name: string; currency_code: string }
+export type CompanyPage = { companies: Company[]; count: number }
+type Input = Record<string, unknown>
+type Request = {
+  path: string
+  method: "GET" | "POST" | "DELETE"
+  body?: Input
+  query?: Record<string, string | number>
+}
+
+export function parseCommerceMode(
+  value: string | undefined,
+  defaultMode: "mixed" | "b2b_only" = "mixed",
+) {
+  const mode = value === undefined || value === "" ? defaultMode : value
+  if (mode !== "mixed" && mode !== "b2b_only")
+    throw new Error("COMMERCE_MODE doit être mixed ou b2b_only")
+  return mode
+}
+export function commercePathAllowed(input: string, mode: string | undefined) {
+  if (parseCommerceMode(mode) !== "b2b_only") return true
+  const pathname = new URL(input, "http://storefront.invalid").pathname
+  if (pathname.startsWith("/auth/")) return true
+  if (pathname === "/store/starter/capabilities") return true
+  return /^\/store\/(?:b2b(?:\/|$)|regions(?:\/|$)|locales(?:\/|$)|customers(?:\/me)?$)/.test(
+    pathname,
+  )
+}
+function identifier(value: unknown): string {
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(value))
+    throw new Error("Identifiant invalide")
+  return value
+}
+function quantity(value: unknown): number {
+  if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 10000)
+    throw new Error("La quantité doit être comprise entre 1 et 10 000")
+  return Number(value)
+}
+function revision(value: unknown): number {
+  if (!Number.isSafeInteger(value) || Number(value) < 1)
+    throw new Error("Relisez la version de l’offre avant de poursuivre")
+  return Number(value)
+}
+function message(value: unknown, required = false): string | undefined {
+  if (value === undefined && !required) return undefined
+  if (typeof value !== "string" || !value.trim() || value.trim().length > 4000)
+    throw new Error("Le message doit contenir entre 1 et 4 000 caractères")
+  return value.trim()
+}
+function page(input: Input) {
+  return {
+    limit: Math.min(100, Math.max(1, Number(input.limit) || 24)),
+    offset: Math.max(0, Math.floor(Number(input.offset) || 0)),
+  }
+}
+export function companyRequest(
+  companyId: string,
+  operation: string,
+  input: Input,
+): Request {
+  const base = `/store/b2b/companies/${identifier(companyId)}`
+  const cart = () => `${base}/carts/${identifier(input.cartId)}`
+  const negotiation = () => `${base}/quotes/${identifier(input.negotiationId)}`
+  switch (operation) {
+    case "capabilities":
+      return { path: "/store/b2b/starter-capabilities", method: "GET" }
+    case "negotiations":
+      return { path: `${base}/quotes`, method: "GET", query: page(input) }
+    case "negotiation":
+      return { path: negotiation(), method: "GET" }
+    case "requestQuote": {
+      const text = message(input.message)
+      return {
+        path: `${base}/quotes`,
+        method: "POST",
+        body: {
+          cart_id: identifier(input.cartId),
+          ...(text ? { message: text } : {}),
+        },
+      }
+    }
+    case "acceptNegotiation":
+      return {
+        path: `${negotiation()}/confirm`,
+        method: "POST",
+        body: { revision: revision(input.revision) },
+      }
+    case "cancelNegotiation":
+    case "rejectNegotiation": {
+      const text = message(input.message)
+      return {
+        path: `${negotiation()}/${operation === "cancelNegotiation" ? "cancel" : "reject"}`,
+        method: "POST",
+        body: {
+          revision: revision(input.revision),
+          ...(text ? { message: text } : {}),
+        },
+      }
+    }
+    case "reviseNegotiation":
+      return {
+        path: `${negotiation()}/request-change`,
+        method: "POST",
+        body: {
+          revision: revision(input.revision),
+          message: message(input.message, true),
+        },
+      }
+    case "sendNegotiationMessage":
+      return {
+        path: `${negotiation()}/messages`,
+        method: "POST",
+        body: {
+          revision: revision(input.revision),
+          text: message(input.message, true),
+        },
+      }
+    case "members":
+    case "invitations":
+      return { path: `${base}/${operation}`, method: "GET", query: page(input) }
+    case "inviteMember": {
+      if (typeof input.email !== "string" || input.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error("Check the invited email address")
+      return {path: `${base}/invitations`, method: "POST", body: {email: input.email.trim()}}
+    }
+    case "retryInvitation":
+    case "revokeInvitation":
+      return {path: `${base}/invitations/${identifier(input.invitationId)}/${operation === "retryInvitation" ? "retry" : "revoke"}`, method: "POST", body: {}}
+    case "company":
+      return { path: base, method: "GET" }
+    case "catalog":
+      return {
+        path: `${base}/products`,
+        method: "GET",
+        query: {
+          ...page(input),
+          region_id: identifier(input.region_id),
+          ...(input.sales_channel_id
+            ? { sales_channel_id: identifier(input.sales_channel_id) }
+            : {}),
+          fields:
+            "id,title,handle,thumbnail,metadata,*variants,*variants.calculated_price,*variants.options,*options,*images",
+        },
+      }
+    case "carts":
+      return {
+        path: `${base}/carts`,
+        method: "GET",
+        query: { ...page(input), completed: "false" },
+      }
+    case "cart":
+      return {
+        path: cart(),
+        method: "GET",
+        query: {
+          fields:
+            "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
+        },
+      }
+    case "createCart":
+      return {
+        path: `${base}/carts`,
+        method: "POST",
+        body: {
+          region_id: identifier(input.region_id),
+          sales_channel_id: identifier(input.sales_channel_id),
+          ...(input.email ? { email: input.email } : {}),
+        },
+      }
+    case "updateCart":
+      return {
+        path: cart(),
+        method: "POST",
+        body: {
+          ...(input.email ? { email: input.email } : {}),
+          ...(input.address_id
+            ? { address_id: identifier(input.address_id) }
+            : {}),
+          ...(input.shipping_address
+            ? { shipping_address: input.shipping_address }
+            : {}),
+        },
+      }
+    case "addLine":
+      return {
+        path: `${cart()}/line-items`,
+        method: "POST",
+        body: {
+          variant_id: identifier(input.variant_id),
+          quantity: quantity(input.quantity),
+        },
+      }
+    case "updateLine":
+      return {
+        path: `${cart()}/line-items/${identifier(input.lineId)}`,
+        method: "POST",
+        body: { quantity: quantity(input.quantity) },
+      }
+    case "removeLine":
+      return {
+        path: `${cart()}/line-items/${identifier(input.lineId)}`,
+        method: "DELETE",
+      }
+    case "promotions":
+      return {
+        path: `${cart()}/promotions`,
+        method: "POST",
+        body: { promo_codes: input.promo_codes, action: "replace" },
+      }
+    case "shipping":
+      return { path: `${cart()}/shipping-options`, method: "GET" }
+    case "setShipping":
+      return {
+        path: `${cart()}/shipping-methods`,
+        method: "POST",
+        body: { option_id: identifier(input.option_id) },
+      }
+    case "taxes":
+      return { path: `${cart()}/taxes`, method: "POST", body: {} }
+    case "payment":
+      return {
+        path: `${cart()}/payment-sessions`,
+        method: "POST",
+        body: {
+          provider_id: identifier(input.provider_id),
+          ...(input.data ? { data: input.data } : {}),
+        },
+      }
+    case "complete":
+      return { path: `${cart()}/complete`, method: "POST", body: {} }
+    case "orders":
+      return {
+        path: `${base}/orders`,
+        method: "GET",
+        query: { ...page(input), fields: "*items,*items.variant,+total,+payment_status,+fulfillment_status" },
+      }
+    case "order":
+      return {
+        path: `${base}/orders/${identifier(input.orderId)}`,
+        method: "GET",
+        query: {fields:"*items,*items.variant,+total,+payment_status,+fulfillment_status"},
+      }
+    case "addresses":
+      return {
+        path: `${base}/addresses`,
+        method: "GET",
+        query: { ...page(input) },
+      }
+    case "createAddress":
+      return {
+        path: `${base}/addresses`,
+        method: "POST",
+        body: input.address as Input,
+      }
+    case "updateAddress":
+      return {
+        path: `${base}/addresses/${identifier(input.addressId)}`,
+        method: "POST",
+        body: input.address as Input,
+      }
+    case "deleteAddress":
+      return {
+        path: `${base}/addresses/${identifier(input.addressId)}`,
+        method: "DELETE",
+      }
+    default:
+      throw new Error("Opération professionnelle non disponible")
+  }
+}
+export async function listCompanyPages(
+  fetchPage: (offset: number, limit: number) => Promise<CompanyPage>,
+  size = 100,
+) {
+  const result: Company[] = []
+  for (let offset = 0; ; offset += size) {
+    const response = await fetchPage(offset, size)
+    result.push(...response.companies)
+    if (offset + response.companies.length >= response.count) return result
+    if (!response.companies.length)
+      throw new Error("Impossible de charger toutes les entreprises")
+  }
+}
+
+/** Read every company record; reject partial pages instead of silently hiding buyers. */
+export async function listCompanyResourcePages<T>(fetchPage: (offset:number, limit:number)=>Promise<{rows:T[];count:number}>, size=100):Promise<T[]> {
+  const rows:T[]=[]
+  for(let offset=0;;offset+=size) {
+    const response=await fetchPage(offset,size)
+    if(!Number.isSafeInteger(response.count)||response.count<0) throw new Error("Incomplete company records")
+    rows.push(...response.rows)
+    if(offset+response.rows.length>=response.count)return rows
+    if(!response.rows.length)throw new Error("Incomplete company records")
+  }
+}

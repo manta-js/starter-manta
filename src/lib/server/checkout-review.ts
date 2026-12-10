@@ -1,0 +1,10 @@
+import { createHash } from "node:crypto"
+const object = (value:unknown): Record<string,unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string,unknown> : {}
+const array = (value:unknown) => Array.isArray(value) ? value.map(object) : []
+import type { Entity } from "./mapping"
+/** Bind the approval to native commerce facts, never a browser total. */
+export function checkoutFingerprint(cart: Entity): string {
+  const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)])) : value
+  const facts = {id:cart.id,email:cart.email,currency_code:cart.currency_code,items:array(cart.items).map(i=>({id:i.id,variant_id:i.variant_id,quantity:i.quantity,unit_price:i.unit_price,total:i.total,subtotal:i.subtotal,tax_total:i.tax_total})),shipping_address:object(cart.shipping_address),billing_address:object(cart.billing_address),shipping_methods:array(cart.shipping_methods).map(m=>({id:m.id,shipping_option_id:m.shipping_option_id,amount:m.amount,total:m.total,tax_total:m.tax_total})),subtotal:cart.subtotal,total:cart.total,tax_total:cart.tax_total,shipping_total:cart.shipping_total,discount_total:cart.discount_total}
+  return createHash("sha256").update(JSON.stringify(canonical(facts))).digest("hex")
+}

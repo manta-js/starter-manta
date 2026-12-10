@@ -1,0 +1,26 @@
+import type { Address, CartLine, CommercialRecord, Mode, Order, Product } from "./data"
+export type Company = { id: string; name: string; initials: string }
+export type Customer = { id: string; firstName: string; lastName: string; email: string; phone?: string }
+export type PublicConfig = { mode: Mode; deployments: Partial<Record<Mode, string>> }
+export type Snapshot = {
+  mode: Mode
+  guestOrderRecovery: boolean
+  admissionSettings: { registrationMode: "review" | "immediate" | "invitation_only"; invitationsEnabled: boolean }
+  countries: { code: string; name: string }[]
+  checkout: { reviewed: boolean; reviewToken?: string; shippingOptions: {id:string; name:string; amount?:number}[]; selectedShippingOptionId?: string }
+  recovery: { pending: boolean; carts: {id:string; date:string; itemCount:number; total:number}[]; loading: boolean }
+  scope: string
+  customer: Customer | null
+  companies: Company[]
+  products: Product[]
+  orders: Order[]
+  commercial: CommercialRecord[]
+  addresses: Record<string, Address>
+  team: { id: string; name: string; email: string; active: boolean }[]
+  invitations: {id:string; email:string; status:string; expiresAt:string; deliveryStatus:string}[]
+  admissions: {id:string; name:string; status:string; reason:string}[]
+  cart: { id?: string; lines: CartLine[]; subtotal: number; tax: number; shipping: number; total: number }
+  quotation: boolean
+  quoteRequests: boolean
+  salesProposals: boolean
+}

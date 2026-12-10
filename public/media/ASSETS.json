@@ -1,0 +1,45 @@
+{
+  "brand": "manta®",
+  "assets": [
+    {
+      "file": "manta-tee-black.webp",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 46226,
+      "sha256": "6a1f6e1ea63e3b6be6fba5a7e204a0979aeb25d33ec1391746f3fa64f7c2c7be",
+      "origin": "Generated original with built-in image_gen; no Carbon asset"
+    },
+    {
+      "file": "manta-sweatshirt.webp",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 191058,
+      "sha256": "d871ac109e082bfe6e4a2ff67cbcac332862bd33c108fc21217dd38d2d821417",
+      "origin": "Generated original with built-in image_gen; no Carbon asset"
+    },
+    {
+      "file": "manta-tee-white.webp",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 76606,
+      "sha256": "71afcf45eeda774d57345dda5528fb73264e41540bfec3be116f71c0b04721ba",
+      "origin": "Generated original with built-in image_gen; no Carbon asset"
+    },
+    {
+      "file": "manta-jogger.webp",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 179500,
+      "sha256": "b48a792531f5472d842956f84358e601377851b5f41f7e52ce665f394d835f4c",
+      "origin": "Generated original with built-in image_gen; no Carbon asset"
+    },
+    {
+      "file": "manta-editorial.webp",
+      "width": 1672,
+      "height": 941,
+      "bytes": 94882,
+      "sha256": "e2d0052f87892a438070cd00a1cb2abb819979e2b30b917cceb6bfd59d022a4b",
+      "origin": "Generated original with built-in image_gen; no Carbon asset"
+    }
+  ]
+}

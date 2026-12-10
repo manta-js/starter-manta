@@ -1,0 +1,83 @@
+export type Mode = "b2c" | "mixed" | "b2b"
+export type CompanyId = string
+export type Scope = "personal" | CompanyId
+export type AccountState = "ready" | "empty" | "loading" | "error" | "revoked"
+export type CartLine = { productId: string; size: string; quantity: number; id?: string; variantId?: string; unitPrice?: number; total?: number }
+export type Address = {
+  name: string
+  street: string
+  postal: string
+  city: string
+  country: string
+  id?: string
+  phone?: string
+}
+export type Product = {
+  id: string
+  name: string
+  collection: string
+  category: string
+  image: string
+  color: string
+  price: number
+  tradePrice: number
+  badge?: string
+  handle?: string
+  nativeId?: string
+  variants?: { id: string; size: string; price: number }[]
+}
+export type Order = {
+  id: string
+  scope: Scope
+  date: string
+  status: string
+  total: number
+  lines: CartLine[]
+  displayId?: string
+  paymentStatus?: string; fulfillmentStatus?: string
+}
+export type CommercialRecord = {
+  id: string
+  company: CompanyId
+  title: string
+  date: string
+  status: "In review" | "Ready to accept" | "Accepted" | "Declined" | "Withdrawn" | "Expired" | "Cancelled"
+  total: number
+  kind: "quote" | "proposal"
+  lines: CartLine[]
+  message?: string
+  revision?: number
+  orderId?: string
+  paymentStatus?: string
+  allowedActions?: string[]
+  paymentOptions?: unknown[]
+}
+export const money = (value: number) =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(value)
+export const date = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
+    new Date(value)
+  )
+export const stories = [
+  {
+    id: "collection-09",
+    title: "A quieter kind of everyday.",
+    label: "Collection 09",
+    excerpt: "Room to move, substantial cotton and the pieces you come back to.",
+    image: "manta-editorial.webp",
+  },
+  {
+    id: "cotton-and-care",
+    title: "Make your essentials last.",
+    label: "Fabric and care",
+    excerpt: "A few considered habits, from your first wash to the next season.",
+    image: "manta-sweatshirt.webp",
+  },
+  {
+    id: "workday-wardrobe",
+    title: "The same collection. Your whole team.",
+    label: "Manta for business",
+    excerpt: "How a shared collection becomes a wardrobe that works for everyone.",
+    image: "manta-tee-black.webp",
+  },
+]

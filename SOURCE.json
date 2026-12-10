@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "storefront": {
+    "repository": "Manta Carbon application",
+    "revision": "839ab473d4eb6ebc475c5c705af69df0433b22da",
+    "publicName": "starter-manta"
+  },
+  "backend": {
+    "repository": "Manta connected Medusa profiles",
+    "revision": "b8cd25cbe13c33930b60837b16bfb285af60691e",
+    "profile": "company"
+  },
+  "modifications": [
+    "native Medusa apps/backend and apps/storefront layout",
+    "Manta B2B or mixed profiles only",
+    "private configuration and native onboarding",
+    "development Redis infrastructure via native Medusa modules",
+    "one repository per starter; optional storefront composition"
+  ],
+  "distribution": "local Git candidate only; no remote publication",
+  "starter": "local-manta-application-template",
+  "artifact": "starter-manta standalone storefront reference",
+  "applicationTemplateCommit": "3b6bcb8",
+  "sourcePath": "apps/storefront"
+}
