@@ -296,7 +296,7 @@ const questions = [
   ],
   [
     "How do test payments work?",
-    "Orders and commercial requests are recorded in Medusa. Checkout uses the system test payment provider and does not charge a card.",
+    "Orders and commercial requests are recorded in Medusa. Checkout shows the payment methods actually enabled for your region. The system test provider does not charge a card; Bank transfer instructions and proof do not confirm receipt of funds.",
   ],
 ]
 export function HelpPage() {

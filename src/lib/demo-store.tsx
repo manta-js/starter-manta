@@ -1,4 +1,5 @@
 "use client"
+import type {BankView} from "./extensions"
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
@@ -8,17 +9,19 @@ import { invitationLoginDestination } from "./auth-navigation"
 import type { Address, AccountState, CartLine, CommercialRecord } from "./data"
 import type { PublicConfig as PublicCommerceConfig, Snapshot } from "./connected-contract"
 
-type Reply = { snapshot: Snapshot; result?: { orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string } }
+type Reply = { snapshot: Snapshot; result?: { orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
 type Registration = { firstName: string; lastName: string; email: string; password: string; company?: string; taxId?: string; address?: string; postal?: string; city?: string; country?:string; phone?:string }
-type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string }
+type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string; providerId?:string }
 
 async function call(action: string, scope: string, input: unknown = {}): Promise<Reply> {
+  const viewProductId=window.location.pathname.match(/\/products\/([^/]+)$/)?.[1]
+  const contextualInput=typeof input==="object"&&input!==null?{...input,...(viewProductId?{viewProductId:decodeURIComponent(viewProductId)}:{})}:input
   const response = await fetch("/api/commerce", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     cache: "no-store",
-    body: JSON.stringify({ action, scope, input }),
+    body: JSON.stringify({ action, scope, input:contextualInput }),
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) throw Object.assign(new Error(body?.error || "Medusa could not complete this request. Refresh before trying again."),{status:response.status})
@@ -159,7 +162,10 @@ function useDemoValue(config: PublicCommerceConfig) {
     else if(reply.snapshot.companies.length===1)go(`/business/${encodeURIComponent(reply.snapshot.companies[0].id)}/catalog`)
     else go("/account")
   }
-  const prepareCheckout=async(input:Checkout)=>mutate("prepareCheckout",input)
+  const prepareCheckout=async(input:Checkout)=>{
+    try{return await mutate("prepareCheckout",input)}
+    catch(failure){await refresh().catch(()=>{});throw failure}
+  }
   const updateQuantity = async (index: number, quantity: number) => safe(async () => {
     if(recovery.pending)throw new Error("Resolve the unconfirmed cart before editing it.")
     const lineId = current?.cart.lines[index]?.id
@@ -218,6 +224,20 @@ function useDemoValue(config: PublicCommerceConfig) {
   const lines = current?.cart.lines ?? []
   return {
     connected: true,
+    extensions:current?.extensions??{paymentMethods:[]},
+    applyCredit:async(amount?:number)=>{try{await mutate("applyCredit",amount===undefined?{}:{amount})}catch(failure){await refresh().catch(()=>{});throw failure}},
+    removeCredit:async()=>{try{await mutate("removeCredit")}catch(failure){await refresh().catch(()=>{});throw failure}},
+    creditHistory:async(accountId:string,offset=0)=>(await mutate("creditHistory",{accountId,offset})).result?.creditHistory,
+    readBankOrder:async(orderId:string)=>(await mutate("bankOrder",{orderId})).result?.bank,
+    uploadBankProof:async(input:{orderId?:string;filename:string;content_base64:string})=>{await mutate("uploadBankProof",input)},
+    downloadBankProof:async(input:{orderId?:string;proofId:string;filename:string})=>{
+      const requestedScope=scopeRef.current
+      const download=(await mutate("downloadBankProof",input)).result?.download
+      if(scopeRef.current!==requestedScope)return
+      if(!download)throw new Error("Proof download is unavailable")
+      const bytes=Uint8Array.from(atob(download.content_base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:download.mime_type}))
+      const link=document.createElement("a");link.href=url;link.download=download.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+    },
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
     countries:current?.countries??[],
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},

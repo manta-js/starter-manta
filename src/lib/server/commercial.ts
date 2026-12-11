@@ -7,6 +7,9 @@ export type Capabilities = {
   version: 1
   core: true
   mode: "mixed" | "b2b_only"
+  purchaseRules?: Feature & {enabled?:boolean}
+  companyCredit?: Feature & {enabled?:boolean}
+  bankTransfer?: Feature & {enabled?:boolean;available?:boolean}
   quotation: Feature
   salesProposals: Feature
 }
@@ -20,13 +23,15 @@ export function readCapabilities(value: unknown): Capabilities {
     !["mixed", "b2b_only"].includes(data.mode)
   )
     throw new Error("Version de capacités incompatible")
-  for (const feature of [data.quotation, data.salesProposals]) {
+  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer].filter(v=>v!==undefined) as Feature[]]) {
     if (
       !feature ||
       [feature.installed, feature.read, feature.canInitiate].some(
         (v) => typeof v !== "boolean",
       ) ||
-      (!feature.installed && (feature.read || feature.canInitiate))
+      (!feature.installed && (feature.read || feature.canInitiate)) ||
+      ("enabled" in feature && typeof feature.enabled !== "boolean") ||
+      ("available" in feature && typeof feature.available !== "boolean")
     )
       throw new Error("Capacités commerciales incohérentes")
   }

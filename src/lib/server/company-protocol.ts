@@ -22,7 +22,8 @@ export function commercePathAllowed(input: string, mode: string | undefined) {
   if (parseCommerceMode(mode) !== "b2b_only") return true
   const pathname = new URL(input, "http://storefront.invalid").pathname
   if (pathname.startsWith("/auth/")) return true
-  if (pathname === "/store/starter/capabilities") return true
+  if (pathname === "/store/starter/capabilities" || pathname === "/store/payment-providers" || pathname === "/store/bank-transfer-settings") return true
+  if (/^\/store\/bank-transfers\/(?:carts|orders)\/[a-zA-Z0-9_-]+(?:\/proof(?:\/[a-zA-Z0-9_-]+\/download)?)?$/.test(pathname) || /^\/store\/bank-transfers\/carts\/[a-zA-Z0-9_-]+\/payment-session$/.test(pathname)) return true
   return /^\/store\/(?:b2b(?:\/|$)|regions(?:\/|$)|locales(?:\/|$)|customers(?:\/me)?$)/.test(
     pathname,
   )
@@ -157,7 +158,7 @@ export function companyRequest(
         method: "GET",
         query: {
           fields:
-            "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
+            "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
         },
       }
     case "createCart":
@@ -184,6 +185,9 @@ export function companyRequest(
             : {}),
         },
       }
+    case "addLines":
+      if(!Array.isArray(input.items)||!input.items.length||input.items.length>100)throw new Error("Choose cart lines")
+      return {path:`${cart()}/line-items`,method:"POST",body:{items:input.items.map(value=>{const line=value as Input;return {variant_id:identifier(line.variant_id),quantity:quantity(line.quantity)}})}}
     case "addLine":
       return {
         path: `${cart()}/line-items`,

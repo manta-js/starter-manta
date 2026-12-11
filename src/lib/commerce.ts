@@ -18,3 +18,10 @@ export function effectiveCommerceMode(deployment:Mode, backendMode?:string):Mode
 export function invitationActionAllowed(action:string,enabled:boolean):boolean {
   return action === "revokeInvitation" || enabled
 }
+
+/** Quantity rules apply to the resulting product across all native variants. */
+export function productQuantityState(productId:string,rule:number|undefined,lines:readonly {productId:string;quantity:number}[],requested:number){
+  const minimum=rule??1
+  const already=lines.filter(line=>line.productId===productId).reduce((sum,line)=>sum+line.quantity,0)
+  return {minimum,already,initialQuantity:Math.max(1,minimum-already),canAdd:Number.isSafeInteger(requested)&&requested>0&&already+requested>=minimum}
+}

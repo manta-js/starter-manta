@@ -2,6 +2,8 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import {productQuantityState} from "@/lib/commerce"
+import {BankCartPanel,BankOrderPanel,CompanyCreditPanel,PurchaseNotice} from "./extensions"
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, ArrowUpRight, Check, Package, Truck } from "lucide-react"
@@ -264,7 +266,9 @@ export function ProductPage({ product }: { product: Product }) {
   const variant = product.variants?.find((variant) => variant.id === variantId)
   const color = variant?.options.find(option => /^(colou?r)$/i.test(option.title))?.value || product.color
   const selectedProduct = { ...product, color, image: variant?.image || product.image }
-  const [quantity, setQuantity] = useState(1)
+  const initial=productQuantityState(product.id,product.minimumQuantity,demo.lines,1)
+  const [quantity, setQuantity] = useState(initial.initialQuantity)
+  const {minimum,already,canAdd}=productQuantityState(product.id,product.minimumQuantity,demo.lines,quantity)
   return (
     <div className={demo.business ? "" : "page-width py-8 sm:py-10"}>
       <div className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
@@ -338,20 +342,22 @@ export function ProductPage({ product }: { product: Product }) {
               Delivery options are confirmed at checkout
             </p>
           )}
+          {demo.extensions.productRuleError&&<Notice title="Product minimum unavailable">{demo.extensions.productRuleError}</Notice>}
+          {minimum>1&&<Notice title="Product minimum">Minimum {minimum} across all variants. Already in your cart: {already}.</Notice>}
           <div className="flex items-center gap-3">
             <Quantity
               quantity={quantity}
               disabled={demo.busy || demo.recovery.pending}
-              max={99}
+              max={10000}
               label={product.name}
               onChange={(q) => {
-                if (Number.isInteger(q) && q > 0 && q < 100) setQuantity(q)
+                if (Number.isInteger(q) && q > 0 && q <= 10000) setQuantity(q)
               }}
             />
             <Button
               className="flex-1"
               size="lg"
-              disabled={demo.busy || demo.recovery.pending || !variant}
+              disabled={demo.busy || demo.recovery.pending || !variant || !canAdd || !!demo.extensions.productRuleError}
               onClick={() => { if(variant)void demo.add([{ productId: product.id, variantId:variant.id, size:variant.size, quantity }]) }}
             >
               Add to cart
@@ -409,7 +415,11 @@ export function ProductPage({ product }: { product: Product }) {
 }
 export function CheckoutPage() {
   const demo = useDemo()
-  const [payment, setPayment] = useState("demo")
+  const [payment, setPayment] = useState("")
+  const [creditDecided,setCreditDecided]=useState(false)
+  const creditDecisionNeeded=!!(demo.business&&demo.extensions.credit?.enabled&&demo.extensions.credit.accounts.length&&!demo.extensions.paymentPrepared)
+  const methods=demo.extensions.paymentMethods
+  const selectedPayment=demo.total===0?"":(payment||demo.extensions.selectedProviderId||methods[0]?.id||"")
   const [formError, setFormError] = useState("")
   const [reviewedInput, setReviewedInput] = useState("")
   const [shippingOption, setShippingOption] = useState("")
@@ -444,7 +454,12 @@ export function CheckoutPage() {
       />
       <div className="grid items-start gap-8 xl:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6">
-          <Notice title="Test payment">Orders are recorded in Medusa. The system test provider does not charge a card.</Notice>
+          <PurchaseNotice />
+          <CompanyCreditPanel key={demo.scope} />
+          {creditDecisionNeeded&&<Label className="flex items-center gap-3"><input type="checkbox" checked={creditDecided} onChange={event=>setCreditDecided(event.target.checked)}/>I have completed my Company credit selection before preparing payment.</Label>}
+          {methods.some(method=>method.id===selectedPayment&&method.kind==="test")&&<Notice title="Test payment">The selected native system provider records an order and does not charge a card.</Notice>}
+          {demo.total>0&&!methods.length&&<Notice title="Payment unavailable">No supported payment method is currently available for this region. Sign in to use Bank transfer when enabled.</Notice>}
+          {demo.total===0&&<Notice title={Number(demo.extensions.credit?.cart?.applied)>0?"Covered by Company credit":"No payment due"}>No additional payment session is required for this order.</Notice>}
           <Card className="shadow-none">
             <CardHeader>
               <CardTitle>Contact and delivery</CardTitle>
@@ -459,7 +474,7 @@ export function CheckoutPage() {
                   e.preventDefault()
                   const form = new FormData(e.currentTarget)
                   setFormError("")
-                  const input = { email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
+                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
                   const signature = JSON.stringify(input)
                   const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")
                   try {
@@ -536,13 +551,8 @@ export function CheckoutPage() {
                 <Separator />
                 <div className="space-y-3">
                   <Label>Payment</Label>
-                  <RadioGroup value={payment} onValueChange={setPayment}>
-                    <div className="flex items-center gap-3 rounded-md border p-4">
-                      <RadioGroupItem value="demo" id="payment-demo" />
-                      <Label htmlFor="payment-demo" className="font-normal">
-                        System test payment · No card details required
-                      </Label>
-                    </div>
+                  <RadioGroup value={selectedPayment} onValueChange={value=>{setPayment(value);setReviewedInput("")}} disabled={demo.total===0}>
+                    {methods.map(method=><div key={method.id} className="flex items-center gap-3 rounded-md border p-4"><RadioGroupItem value={method.id} id={`payment-${method.id}`}/><Label htmlFor={`payment-${method.id}`} className="font-normal">{method.label}</Label></div>)}
                   </RadioGroup>
                 </div>
                 {!!demo.checkout.shippingOptions.length && <div className="grid gap-2">
@@ -553,7 +563,7 @@ export function CheckoutPage() {
                   </Select>
                 </div>}
                 {formError && <Notice title="Order not placed">{formError}</Notice>}
-                <Button type="submit" value="review" size="lg" variant="outline" className="w-full" disabled={demo.busy || !demo.countries.length}>
+                <Button type="submit" value="review" size="lg" variant="outline" className="w-full" disabled={demo.busy || !demo.countries.length || (demo.total>0&&!selectedPayment) || (creditDecisionNeeded&&!creditDecided)}>
                   Review order
                 </Button>
                 {reviewedInput && demo.checkout.reviewed && <Notice title="Review your order">Check the delivery method, tax and total shown before placing your order.</Notice>}
@@ -565,6 +575,7 @@ export function CheckoutPage() {
               </form>
             </CardContent>
           </Card>
+          {methods.some(method=>method.id===selectedPayment&&method.kind==="bank")&&<BankCartPanel />}
         </div>
         <Card className="shadow-none">
           <CardHeader>
@@ -685,7 +696,7 @@ export function OrderDetailPage({ id }: { id: string }) {
           </CardContent>
         </Card>
         <div className="grid content-start gap-6">
-          <Notice title="Test environment">This order uses the system test payment provider. No card is charged.</Notice>
+          <BankOrderPanel key={`${demo.scope}:${order.id}`} orderId={order.id}/>
           <Card className="shadow-none">
             <CardHeader>
               <Package className="size-5" />
