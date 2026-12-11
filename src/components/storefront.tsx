@@ -587,7 +587,7 @@ export function CheckoutPage() {
                     className="grid grid-cols-[64px_1fr_auto] items-center gap-3"
                   >
                     <div className="aspect-[4/5] overflow-hidden bg-muted">
-                      {p && <ProductPhoto product={p} />}
+                      {p && <ProductPhoto product={p} variantId={line.variantId} />}
                     </div>
                     <div>
                       <p className="font-medium">{p?.name ?? line.productId}</p>
@@ -665,12 +665,12 @@ export function OrderDetailPage({ id }: { id: string }) {
                 (
                   <div key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`} className="flex items-center gap-4">
                     <div className="h-24 w-20 shrink-0 overflow-hidden bg-muted">
-                      {p && <ProductPhoto product={p} />}
+                      {p && <ProductPhoto product={p} variantId={line.variantId} />}
                     </div>
                     <div className="space-y-1">
                       <p className="font-medium">{p?.name ?? line.productId}</p>
                       <p className="text-xs text-muted-foreground">
-                        {p?.color} · {line.size} · {line.quantity} items
+                        {line.size} · {line.quantity} items
                       </p>
                     </div>
                   </div>

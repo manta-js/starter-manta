@@ -684,7 +684,7 @@ export function ReorderPage() {
                     <TableCell className="py-4 pl-6 whitespace-normal">
                       <div className="flex items-center gap-4">
                         <div className="h-20 w-16 shrink-0 overflow-hidden bg-muted">
-                          <ProductPhoto product={p} />
+                          <ProductPhoto product={p} variantId={variants[p.id] ?? defaultVariant(p.id)} />
                         </div>
                         <div className="space-y-1">
                           <Button asChild variant="link" className="h-auto p-0 text-sm">
@@ -714,7 +714,7 @@ export function ReorderPage() {
                 <CardContent className="space-y-5">
                   <div className="flex items-center gap-4">
                     <div className="h-24 w-20 shrink-0 overflow-hidden bg-muted">
-                      <ProductPhoto product={p} />
+                      <ProductPhoto product={p} variantId={variants[p.id] ?? defaultVariant(p.id)} />
                     </div>
                     <div className="space-y-2">
                       <p className="font-medium">{p.name}</p>
@@ -883,7 +883,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                   (
                     <div key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`} className="flex items-center gap-4">
                       <div className="h-20 w-16 shrink-0 overflow-hidden bg-muted">
-                        {p && <ProductPhoto product={p} />}
+                        {p && <ProductPhoto product={p} variantId={line.variantId} />}
                       </div>
                       <div>
                         <p className="font-medium">{p?.name ?? line.productId}</p>

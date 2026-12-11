@@ -66,17 +66,20 @@ export function PageHeader({
     </div>
   )
 }
-export function ProductPhoto({ product, className }: { product: Product; className?: string }) {
+export function ProductPhoto({ product, variantId, className }: { product: Product; variantId?: string; className?: string }) {
   const [failedImage, setFailedImage] = useState<string | null>(null)
-  if (!product.image || failedImage === product.image) return <div role="img" aria-label={`${product.name}: image unavailable`} className={cn("product-photo flex aspect-[3/4] items-center justify-center bg-muted text-xs text-muted-foreground", className)}>Image unavailable</div>
+  const variant = product.variants?.find(item => item.id === variantId)
+  const image = variant?.image || product.image
+  const color = variant?.options.find(option => /^colou?r$/i.test(option.title))?.value || product.color
+  if (!image || failedImage === image) return <div role="img" aria-label={`${product.name}: image unavailable`} className={cn("product-photo flex aspect-[3/4] items-center justify-center bg-muted text-xs text-muted-foreground", className)}>Image unavailable</div>
   return (
     <Image
-      src={/^(https?:|\/)/.test(product.image) ? product.image : `/media/${product.image}`}
-      alt={[product.name, product.color].filter(Boolean).join(", ")}
+      src={/^(https?:|\/)/.test(image) ? image : `/media/${image}`}
+      alt={[product.name, color].filter(Boolean).join(", ")}
       width={600}
       height={800}
       unoptimized
-      onError={() => setFailedImage(product.image)}
+      onError={() => setFailedImage(image)}
       className={cn("product-photo", className)}
     />
   )
@@ -234,7 +237,7 @@ export function ProductCard({ product }: { product: Product }) {
           <DialogContent className="gap-6 overflow-y-auto p-6 sm:max-w-2xl">
             <div className="grid gap-6 sm:grid-cols-2">
               <div className="aspect-[4/5] overflow-hidden bg-muted">
-                <ProductPhoto product={product} />
+                <ProductPhoto product={product} variantId={variant?.id} />
               </div>
               <div className="flex flex-col justify-center gap-4">
                 <DialogHeader className="text-left">

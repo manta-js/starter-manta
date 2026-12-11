@@ -66,16 +66,17 @@ export function Overlays() {
                   return (
                     (
                       <div
-                        key={`${line.productId}-${line.size}`}
+                        key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`}
+                        data-testid={`cart-line-${line.variantId}`}
                         className="grid grid-cols-[80px_1fr_auto] items-start gap-4"
                       >
                         <div className="aspect-[4/5] overflow-hidden bg-muted">
-                          {p && <ProductPhoto product={p} />}
+                          {p && <ProductPhoto product={p} variantId={line.variantId} />}
                         </div>
                         <div className="grid gap-2">
                           <p className="text-sm font-medium leading-5">{p?.name ?? line.productId}</p>
                           <p className="text-xs text-muted-foreground">
-                            {p?.color} · {line.size}
+                            {line.size}
                           </p>
                           <Quantity
                             quantity={line.quantity}
