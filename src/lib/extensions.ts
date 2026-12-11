@@ -68,3 +68,8 @@ export type ExtensionState = {
   credit?: CreditView
   purchase?: PurchaseView
 }
+
+/** Optional rules never block personal/Core-only checkout; explicit refusals do. */
+export function purchaseCheckoutAllowed(purchase?: PurchaseView): boolean {
+  return purchase?.minimum.allowed !== false && !(purchase?.quantities.some(rule => !rule.allowed) ?? false)
+}

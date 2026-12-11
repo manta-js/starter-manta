@@ -4,6 +4,7 @@ import Image from "next/image"
 import Link from "next/link"
 import {productQuantityState} from "@/lib/commerce"
 import {BankCartPanel,BankOrderPanel,CompanyCreditPanel,PurchaseNotice} from "./extensions"
+import { purchaseCheckoutAllowed } from "@/lib/extensions"
 import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, ArrowUpRight, Check, Package, Truck } from "lucide-react"
@@ -415,6 +416,7 @@ export function ProductPage({ product }: { product: Product }) {
 }
 export function CheckoutPage() {
   const demo = useDemo()
+  const purchaseAllowed = purchaseCheckoutAllowed(demo.extensions.purchase)
   const [payment, setPayment] = useState("")
   const [creditDecided,setCreditDecided]=useState(false)
   const creditDecisionNeeded=!!(demo.business&&demo.extensions.credit?.enabled&&demo.extensions.credit.accounts.length&&!demo.extensions.paymentPrepared)
@@ -479,6 +481,7 @@ export function CheckoutPage() {
                   const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")
                   try {
                     if (intent === "place") {
+                      if (!purchaseAllowed) throw new Error("Meet the Company order minimum and product quantities before placing the order.")
                       if (!demo.checkout.reviewed || !demo.checkout.reviewToken || reviewedInput !== signature) throw new Error("Review your current delivery details and total before placing this order.")
                       await demo.placeOrder({ ...input, reviewToken: demo.checkout.reviewToken })
                     } else {
@@ -567,7 +570,7 @@ export function CheckoutPage() {
                   Review order
                 </Button>
                 {reviewedInput && demo.checkout.reviewed && <Notice title="Review your order">Check the delivery method, tax and total shown before placing your order.</Notice>}
-                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.reviewToken}>
+                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.reviewToken || !purchaseAllowed}>
                   Place order
                   <ArrowRight />
                 </Button>
