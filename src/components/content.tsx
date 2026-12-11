@@ -3,6 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
+import { validInvitationToken, invitationFailure, type InvitationFailure } from "@/lib/invitation-state"
 import { usePrivateToken } from "@/hooks/use-private-token"
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react"
 import { useDemo } from "@/lib/demo-store"
@@ -521,10 +522,10 @@ export function NotFoundPage() {
 export function BusinessInvitationPage() {
   const demo = useDemo()
   const token = usePrivateToken()
-  const [error, setError] = useState("")
+  const [failure, setFailure] = useState<InvitationFailure | null>(null)
   const [accepted, setAccepted] = useState(false)
   const [creatingAccount, setCreatingAccount] = useState(false)
-  if (!token) return <div className="page-width py-12"><Notice title="Invitation unavailable">This link is missing its invitation token. Ask the person who invited you for a complete invitation link.</Notice></div>
+  if (!validInvitationToken(token)) return <div className="page-width py-12"><Notice title="Invitation unavailable">This link is invalid or missing its invitation token. Ask the person who invited you for a complete invitation link.</Notice></div>
   if (!demo.signedIn) return creatingAccount ? <>
     <RegisterPage invitationToken={token} />
     <div className="page-width pb-12"><Button variant="outline" onClick={() => setCreatingAccount(false)}>Back to sign in</Button></div>
@@ -537,11 +538,13 @@ export function BusinessInvitationPage() {
   </>
   return <div className="page-width max-w-3xl! py-12">
     <PageHeader title="Your business invitation." description="Accept this invitation with your current signed in account." />
-    {error && <Notice title="Invitation not accepted">{error}</Notice>}
-    {accepted ? <Notice title="Invitation accepted">Your authorized workspace is now available from your account.</Notice> : <Button disabled={demo.busy} onClick={async () => {
-      setError("")
-      try { await demo.acceptInvitation(token); setAccepted(true) } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to accept this invitation.") }
+    <p className="mb-4 text-sm text-muted-foreground">Signed in as {demo.customer?.email}. Use the email address that received this invitation.</p>
+    {failure && <div role="alert" className="mb-4"><Notice title={failure.title}>{failure.message}</Notice></div>}
+    {accepted ? <Notice title="Invitation accepted">Your authorized workspace is now available from your account.</Notice> : <Button disabled={demo.busy || failure?.terminal} onClick={async () => {
+      setFailure(null)
+      try { await demo.acceptInvitation(token); setAccepted(true) } catch (error) { setFailure(invitationFailure(error)) }
     }}>Accept invitation<ArrowRight /></Button>}
+    {!accepted && <Button variant="outline" className="ml-3" disabled={demo.busy} onClick={async()=>{await demo.signOut();setFailure(null);setCreatingAccount(false)}}>Use another account</Button>}
     <Button variant="outline" className="ml-3" onClick={() => demo.go("/account")}>Your account</Button>
   </div>
 }

@@ -127,3 +127,16 @@ For HTTPS, set `MANTA_COOKIE_SECURE=true` and `MANTA_PUBLIC_ORIGIN=https://your-
 ## License
 
 [MIT](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+### Accept Company invitations
+
+Both sign-in and registration are available at `/business-invitation`. The page keeps the opaque invitation token in browser memory, removes it from the visible URL, and passes it unchanged through the server to Core. New native identities use `/store/b2b/invitations/claim`; signed-in Customers explicitly accept with `/store/b2b/invitations/accept`. An existing account must use the invited email address. Switching accounts keeps the mounted invitation flow; leaving the page discards its token.
+
+Configure the **backend** environment for the deployed storefront origin:
+
+```dotenv
+MANTA_INVITATION_ACCEPT_URL=https://your-store.example/business-invitation
+```
+
+This is a Core backend setting, independent of the storefront's `MEDUSA_BACKEND_URL`. It is not a token or a `NEXT_PUBLIC` variable. Core appends its private opaque token when issuing a link. The storefront only needs its existing backend/publishable key/region/channel/session configuration. Expired, revoked and previously accepted links use Core's common unavailable response; the page does not claim which of these occurred. Signing in or registering does not itself accept an invitation.

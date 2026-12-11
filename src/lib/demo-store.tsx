@@ -21,7 +21,7 @@ async function call(action: string, scope: string, input: unknown = {}): Promise
     body: JSON.stringify({ action, scope, input }),
   })
   const body = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(body?.error || "Medusa could not complete this request. Refresh before trying again.")
+  if (!response.ok) throw Object.assign(new Error(body?.error || "Medusa could not complete this request. Refresh before trying again."),{status:response.status})
   if (!body?.snapshot || typeof body.snapshot.scope !== "string") throw new Error("The commerce response was incomplete.")
   return body as Reply
 }
@@ -121,7 +121,7 @@ function useDemoValue(config: PublicCommerceConfig) {
   }
   const signOut = async () => safe(async () => {
     await mutate("logout")
-    go("/login")
+    if(pathname!=="/business-invitation")go("/login")
   })
   const add = async (lines: CartLine[], open = true) => safe(async () => {
     const initiatingScope=scopeRef.current
