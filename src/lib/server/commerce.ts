@@ -10,7 +10,7 @@ import type { Snapshot } from "../connected-contract"
 import { completedGuestCartId } from "./guest-order-recovery"
 import { checkoutFingerprint } from "./checkout-review"
 import { getConfig } from "./config"
-import { companyIndexResult, indexResult, rankedProducts, searchInput, searchProductFields } from "./product-search"
+import { companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields } from "./product-search"
 import { companyRequest, listCompanyPages, listCompanyResourcePages } from "./company-protocol"
 import { readCapabilities } from "./commercial"
 import { object, array, text, mapProduct, mapCart, emptyCart, mapOrder, mapAddress, mapNegotiation, shippingAddressTarget, type Entity } from "./mapping"
@@ -202,7 +202,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
       const hydrated=business ? await companyApi(scope,"catalog",filter) : await fetchMedusa("/store/products","GET",undefined,{region_id:config.region,sales_channel_id:config.channel,id:found.ids,limit:found.ids.length,fields:searchProductFields})
       products.push(...array(hydrated.products).map(mapProduct))
     }
-    return {result:{search:{products:rankedProducts(found.ids,products),count:found.count,nextOffset:found.ids.length===query.limit?query.offset+found.ids.length:null,...query}}}
+    return {result:{search:{products:rankedProducts(found.ids,products),count:found.count,nextOffset:nextSearchOffset(indexed,query.offset,query.limit,business),...query}}}
   }
   const products:Snapshot["products"]=[]
   if(shopping) {

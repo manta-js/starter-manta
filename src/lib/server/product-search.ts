@@ -32,3 +32,8 @@ export function rankedProducts(ids: string[], products: Product[]) {
   const byId = new Map(products.map(product => [product.id, product]))
   return ids.flatMap(id => { const product = byId.get(id); return product ? [product] : [] })
 }
+
+export function nextSearchOffset(response:Entity,offset:number,limit:number,company:boolean):number|null {
+  const count=company?array(response.ids).length:array(object(array(response.results)[0]).hits).length
+  return count===limit?offset+count:null
+}

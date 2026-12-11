@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useDemo } from "@/lib/demo-store"
+import { collectSearchPages } from "@/lib/search-pagination"
 import type { Product } from "@/lib/data"
 
 type SearchState = { key: string; products: Product[]; count: number; error: string | null }
@@ -15,9 +16,7 @@ export function useProductSearch(query: string, enabled = true) {
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const matches = new Map<string, Product>()
-        let offset = 0
-        for (;;) {
+        const products = await collectSearchPages<Product>(async offset => {
           const response = await fetch("/api/commerce", {
             method: "POST", credentials: "same-origin", cache: "no-store", signal: controller.signal,
             headers: { "Content-Type": "application/json" },
@@ -27,13 +26,9 @@ export function useProductSearch(query: string, enabled = true) {
           if (!response.ok) throw new Error(body.error || "Product search is unavailable.")
           const result = body.result?.search
           if (!Array.isArray(result?.products) || typeof result.count !== "number") throw new Error("Product search returned an incomplete response.")
-          const previousSize=matches.size
-          for(const product of result.products)matches.set(product.id,product)
-          if(result.nextOffset===null)break
-          if(!Number.isSafeInteger(result.nextOffset)||result.nextOffset<=offset||matches.size===previousSize)throw new Error("Product search pagination did not advance.")
-          offset=result.nextOffset
-        }
-        if (!controller.signal.aborted) setState({ key, products: [...matches.values()], count: matches.size, error: null })
+          return { products: result.products, nextOffset: result.nextOffset }
+        }, controller.signal)
+        if (!controller.signal.aborted) setState({ key, products, count: products.length, error: null })
       } catch (error) {
         if (!controller.signal.aborted) setState({ key, products: [], count: 0, error: error instanceof Error ? error.message : "Product search is unavailable." })
       }
