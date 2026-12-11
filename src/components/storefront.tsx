@@ -6,6 +6,7 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { ArrowRight, ArrowUpRight, Check, Package, Truck } from "lucide-react"
 import { useDemo } from "@/lib/demo-store"
+import { useProductSearch } from "@/hooks/use-product-search"
 import { money, type Product } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -23,7 +24,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Dialog,
@@ -46,6 +46,7 @@ import {
   Quantity,
   QuoteRequest,
   Status,
+  VariantSelector,
 } from "./shared"
 
 export function HomePage() {
@@ -183,17 +184,18 @@ export function CatalogPage() {
   const collection = params.get("collection")
   const sort = params.get("sort") ?? "featured"
   const search = params.get("q")?.trim().toLowerCase() ?? ""
+  const searchResults = useProductSearch(search)
   const updateFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params.toString())
     if (value === "all" || value === "featured" || !value) next.delete(key)
     else next.set(key, value)
     demo.go(`${demo.href("/catalog")}${next.size ? `?${next}` : ""}`)
   }
-  const filtered = demo.products
-    .filter((p) => (category === "all" || p.category === category) && (!collection || p.collection === collection) && (!search || `${p.name} ${p.category} ${p.collection}`.toLowerCase().includes(search)))
+  const filtered = searchResults.products
+    .filter((p) => (category === "all" || p.category === category) && (!collection || p.collection === collection))
     .toSorted((a, b) => (sort === "price" ? demo.price(a.id) - demo.price(b.id) : 0))
   return (
-    <div className={demo.business ? "" : "page-width py-10 sm:py-12"}>
+    <div className={demo.business ? "" : "page-width py-10 sm:py-12"} data-testid="catalog-results" aria-busy={searchResults.loading}>
       <PageHeader
         compact={demo.business}
         eyebrow={demo.business ? undefined : "Manta · Collection 09"}
@@ -238,7 +240,7 @@ export function CatalogPage() {
           </SelectContent>
         </Select>
       </div>
-      {filtered.length ? (
+      {searchResults.error ? <Notice title="Search unavailable">{searchResults.error}</Notice> : searchResults.loading ? <p role="status" className="py-12 text-sm text-muted-foreground">Searching products…</p> : filtered.length ? (
         <div
           className={`grid grid-cols-2 gap-4 ${demo.business ? "xl:grid-cols-4" : "lg:grid-cols-4"}`}
         >
@@ -258,9 +260,10 @@ export function CatalogPage() {
 }
 export function ProductPage({ product }: { product: Product }) {
   const demo = useDemo()
-  const sizes = (product.variants ?? []).map((variant) => variant.size)
-  const [size, setSize] = useState(sizes.includes("M") ? "M" : (sizes[0] ?? ""))
-  const variant = product.variants?.find((variant) => variant.size === size)
+  const [variantId, setVariantId] = useState(product.variants?.[0]?.id ?? "")
+  const variant = product.variants?.find((variant) => variant.id === variantId)
+  const color = variant?.options.find(option => /^(colou?r)$/i.test(option.title))?.value || product.color
+  const selectedProduct = { ...product, color, image: variant?.image || product.image }
   const [quantity, setQuantity] = useState(1)
   return (
     <div className={demo.business ? "" : "page-width py-8 sm:py-10"}>
@@ -279,7 +282,7 @@ export function ProductPage({ product }: { product: Product }) {
         className={`grid items-start gap-8 ${demo.business ? "xl:grid-cols-2" : "lg:grid-cols-[1.2fr_1fr] lg:gap-16"}`}
       >
         <div className="relative aspect-[4/5] overflow-hidden bg-muted">
-          <ProductPhoto product={product} />
+          <ProductPhoto product={selectedProduct} />
           <Dialog>
             <DialogTrigger asChild>
               <Button
@@ -295,17 +298,17 @@ export function ProductPage({ product }: { product: Product }) {
             <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>{product.name}</DialogTitle>
-                <DialogDescription>{product.color} · Front view</DialogDescription>
+                <DialogDescription>{color} · Front view</DialogDescription>
               </DialogHeader>
               <div className="aspect-[4/5] max-h-[70svh] overflow-hidden bg-muted">
-                <ProductPhoto product={product} />
+                <ProductPhoto product={selectedProduct} />
               </div>
             </DialogContent>
           </Dialog>
         </div>
         <section className="space-y-6">
           <div className="space-y-3">
-            <p className="eyebrow">{product.collection} · Manta</p>
+            <p className="eyebrow">{product.collection}</p>
             <h1 className="display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
             <p className="text-xl">
               {money(variant?.price ?? demo.price(product.id))}
@@ -315,68 +318,11 @@ export function ProductPage({ product }: { product: Product }) {
             </p>
           </div>
           <Separator />
+          {color && <div className="space-y-3"><p className="text-sm">Color: <span className="font-medium">{color}</span></p><Badge variant="outline" className="rounded-sm px-3 py-1 font-normal">{color}</Badge></div>}
           <div className="space-y-3">
-            <p className="text-sm">
-              Color: <span className="font-medium">{product.color}</span>
-            </p>
-            <Badge variant="outline" className="rounded-sm px-3 py-1 font-normal">
-              {product.color}
-            </Badge>
-          </div>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-4">
-              <Label>Size: {size}</Label>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="link" className="h-auto p-0 text-xs font-normal">
-                    Size guide
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Find your size</DialogTitle>
-                    <DialogDescription>
-                      Relaxed fit. Choose your usual size for a loose fit.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border">
-                    {sizes.map((s, i) => (
-                      <div key={s} className="flex justify-between gap-3 bg-background p-3 text-sm">
-                        <span>{s}</span>
-                        <span className="text-muted-foreground">
-                          {82 + i * 6}–{88 + i * 6} cm
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                  <Notice>
-                    Sample chest measurements. Replace with your product measurements.
-                  </Notice>
-                </DialogContent>
-              </Dialog>
-            </div>
-            <ToggleGroup
-              type="single"
-              value={size}
-              onValueChange={(value) => {
-                if (value) setSize(value)
-              }}
-              variant="outline"
-              spacing={2}
-              className="justify-start"
-              aria-label="Product size"
-            >
-              {sizes.map((s) => (
-                <ToggleGroupItem
-                  key={s}
-                  value={s}
-                  className="min-w-10 rounded-md border px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  aria-label={`Size ${s}`}
-                >
-                  {s}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            <p className="text-sm font-medium">Variant: {variant?.size ?? "Unavailable"}</p>
+            <VariantSelector product={product} value={variantId} onValueChange={setVariantId} disabled={demo.busy || demo.recovery.pending} />
+            {variant?.sku && <p className="text-xs text-muted-foreground">SKU: {variant.sku}</p>}
           </div>
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Check className="size-3.5" />
@@ -406,35 +352,35 @@ export function ProductPage({ product }: { product: Product }) {
               className="flex-1"
               size="lg"
               disabled={demo.busy || demo.recovery.pending || !variant}
-              onClick={() => demo.add([{ productId: product.id, size, quantity }])}
+              onClick={() => { if(variant)void demo.add([{ productId: product.id, variantId:variant.id, size:variant.size, quantity }]) }}
             >
               Add to cart
               <ArrowRight />
             </Button>
           </div>
-          <QuoteRequest product={product} size={size} quantity={quantity} />
+          <QuoteRequest product={product} size={variant?.size} quantity={quantity} />
           <Accordion type="multiple" defaultValue={["description"]}>
             <AccordionItem value="description">
               <AccordionTrigger>Description</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                A comfortable piece with considered proportions. Soft, substantial cotton,
-                understated finishes and an everyday fit.
+                {product.description || "No product description has been supplied."}
               </AccordionContent>
             </AccordionItem>
-            <AccordionItem value="care">
-              <AccordionTrigger>Fabric and care</AccordionTrigger>
+            <AccordionItem value="details">
+              <AccordionTrigger>Product details</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                Cotton. Wash at 30°C with similar colors and air dry. Sample product details for
-                this preview.
+                {product.specifications.length || product.material || product.packaging ? <dl className="grid gap-3">
+                  {product.specifications.map(({label,value},index)=><div key={`${label}-${index}`} className="grid grid-cols-2 gap-3"><dt>{label}</dt><dd>{value}</dd></div>)}
+                  {product.material && <div className="grid grid-cols-2 gap-3"><dt>Material</dt><dd>{product.material}</dd></div>}
+                  {product.packaging && <div className="grid grid-cols-2 gap-3"><dt>Packaging</dt><dd>{product.packaging}</dd></div>}
+                </dl> : <p>No additional specifications have been supplied.</p>}
+                {product.care && <p className="mt-3">{product.care}</p>}
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="delivery">
               <AccordionTrigger>Delivery and returns</AccordionTrigger>
               <AccordionContent className="text-muted-foreground">
-                Standard delivery within 2 to 4 working days in mainland France.{" "}
-                {demo.business
-                  ? "Business returns follow your agreed terms."
-                  : "Return unworn items within 30 days."}
+                Delivery options are confirmed at checkout. Contact the merchant for the returns terms applicable to this product and your purchase.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
@@ -637,7 +583,7 @@ export function CheckoutPage() {
               return (
                 (
                   <div
-                    key={`${line.productId}-${line.size}`}
+                    key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`}
                     className="grid grid-cols-[64px_1fr_auto] items-center gap-3"
                   >
                     <div className="aspect-[4/5] overflow-hidden bg-muted">
@@ -717,7 +663,7 @@ export function OrderDetailPage({ id }: { id: string }) {
               const p = demo.productById(line.productId)
               return (
                 (
-                  <div key={`${line.productId}-${line.size}`} className="flex items-center gap-4">
+                  <div key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`} className="flex items-center gap-4">
                     <div className="h-24 w-20 shrink-0 overflow-hidden bg-muted">
                       {p && <ProductPhoto product={p} />}
                     </div>

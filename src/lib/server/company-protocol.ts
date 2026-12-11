@@ -6,7 +6,7 @@ type Request = {
   path: string
   method: "GET" | "POST" | "DELETE"
   body?: Input
-  query?: Record<string, string | number>
+  query?: Record<string, string | number | string[]>
 }
 
 export function parseCommerceMode(
@@ -128,6 +128,8 @@ export function companyRequest(
       return {path: `${base}/invitations/${identifier(input.invitationId)}/${operation === "retryInvitation" ? "retry" : "revoke"}`, method: "POST", body: {}}
     case "company":
       return { path: base, method: "GET" }
+    case "search":
+      return {path:`${base}/search`,method:"GET",query:{...page(input),region_id:identifier(input.region_id),sales_channel_id:identifier(input.sales_channel_id),q:String(input.q)}}
     case "catalog":
       return {
         path: `${base}/products`,
@@ -135,11 +137,12 @@ export function companyRequest(
         query: {
           ...page(input),
           region_id: identifier(input.region_id),
+          ...(input.ids ? {id:(input.ids as unknown[]).map(identifier)} : {}),
           ...(input.sales_channel_id
             ? { sales_channel_id: identifier(input.sales_channel_id) }
             : {}),
           fields:
-            "id,title,handle,thumbnail,metadata,*variants,*variants.calculated_price,*variants.options,*options,*images",
+            "id,title,description,handle,thumbnail,metadata,*variants,*variants.calculated_price,*variants.options,*options,*images",
         },
       }
     case "carts":

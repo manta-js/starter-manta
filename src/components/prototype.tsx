@@ -118,7 +118,7 @@ function Router() {
     content = <LegalPage privacy={section === "privacy"} />
   else content = <NotFoundPage />
   return (
-    <div data-testid="react-prototype" data-mode={demo.mode}>
+    <div data-testid="react-prototype" data-mode={demo.mode} aria-busy={demo.busy}>
       {demo.error && <div role="alert" className="border-b bg-muted px-6 py-3 text-sm">{demo.error}</div>}
       <a
         href="#main"

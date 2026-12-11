@@ -22,17 +22,36 @@ export function productImage(value: string, backend = process.env.MEDUSA_BACKEND
   } catch { return "" }
 }
 export function mapProduct(p: Entity): Product {
-  const variants = array(p.variants).map(v => ({id:text(v.id),size:text(array(v.options)[0]?.value) || text(v.title),price:amount(object(v.calculated_price).calculated_amount)}))
+  const definitions = array(p.options)
+  const variants = array(p.variants).map(v => {
+    const options = array(v.options).map((option,index) => {
+      const optionId = text(option.option_id) || text(object(option.option).id)
+      return {id:text(option.id),optionId,title:text(object(option.option).title) || text(definitions.find(d => d.id===optionId)?.title) || `Option ${index+1}`,value:text(option.value)}
+    }).toSorted((a,b) => {
+      const position=(id:string)=>{const index=definitions.findIndex(d=>d.id===id);return index<0?definitions.length:index}
+      return position(a.optionId)-position(b.optionId)
+    })
+    const image=productImage(text(object(v.metadata).image))
+    return {id:text(v.id),sku:text(v.sku),size:options.length>1 ? options.map(o=>`${o.title}: ${o.value}`).join(" · ") : options[0]?.value || text(v.title) || text(v.sku) || text(v.id),price:amount(object(v.calculated_price).calculated_amount),options,...(image?{image}:{})}
+  })
   if (!variants.length) throw new Error("Product has no contextual price")
+  // Distinct native references can legitimately share the same visible options.
+  const labels=variants.map(v=>v.size)
+  for(const variant of variants)if(labels.filter(label=>label===variant.size).length>1)variant.size=`${variant.size} · ${variant.id}`
   const thumbnail = text(p.thumbnail)
   const image = productImage(thumbnail)
-  return {id:text(p.id),nativeId:text(p.id),handle:text(p.handle),name:text(p.title),collection:text(object(p.metadata).collection) || text(object(p.collection).title) || "Manta collection",category:text(object(p.metadata).category) || text(object(p.type).value) || "Essentials",image,color:text(object(p.metadata).color) || "",price:Math.min(...variants.map(v=>v.price)),tradePrice:Math.min(...variants.map(v=>v.price)),variants}
+  const metadata=object(p.metadata),rawSpecifications=metadata.specifications ?? metadata.specs
+  const specifications=Array.isArray(rawSpecifications) ? array(rawSpecifications).map(s=>({label:text(s.label),value:text(s.value)})).filter(s=>s.label&&s.value) : Object.entries(object(rawSpecifications)).filter(([,value])=>typeof value==="string"||typeof value==="number").map(([label,value])=>({label,value:String(value)}))
+  return {id:text(p.id),nativeId:text(p.id),handle:text(p.handle),name:text(p.title),collection:text(metadata.collection) || text(object(p.collection).title) || "Manta collection",category:text(metadata.category) || text(object(p.type).value) || "Essentials",image,color:text(metadata.color),description:text(p.description),specifications,material:text(metadata.material),packaging:text(metadata.packaging),care:text(metadata.care),price:Math.min(...variants.map(v=>v.price)),tradePrice:Math.min(...variants.map(v=>v.price)),variants}
 }
 export function mapLines(value: unknown, products: Product[] = []): CartLine[] {
   return array(value).map(item => {
     const variant = object(item.variant)
-    const product = products.find(p=>p.nativeId===item.product_id || p.variants?.some(v=>v.id===item.variant_id) || p.name===(item.product_title || item.title))
-    return {id:text(item.id),productId:product?.id || text(item.product_id) || text(object(item.product).id),variantId:text(item.variant_id),size:text(variant.title) || text(item.variant_title),quantity:amount(item.quantity),unitPrice:amount(item.unit_price),total:amount(item.total)}
+    const variantId=text(item.variant_id) || text(variant.id)
+    const productId=text(item.product_id) || text(object(item.product).id)
+    const product = products.find(p=>p.id===productId || p.nativeId===productId) || products.find(p=>p.variants?.some(v=>v.id===variantId))
+    const knownVariant=product?.variants?.find(v=>v.id===variantId)
+    return {id:text(item.id),productId:product?.id || productId,variantId,size:knownVariant?.size || text(variant.title) || text(item.variant_title),quantity:amount(item.quantity),unitPrice:amount(item.unit_price),total:amount(item.total)}
   })
 }
 export const emptyCart = (): Snapshot["cart"] => ({lines:[],subtotal:0,tax:0,shipping:0,total:0})

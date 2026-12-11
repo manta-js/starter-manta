@@ -98,6 +98,8 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 
 Use a publishable Store key, never an Admin key. Keep `.env.local` out of Git.
 
+Product search uses Medusa's native PostgreSQL Search Module. New Medusa and Manta apps include the product index; run the backend migrations and start its worker to populate it automatically. For an existing Medusa app, follow [Medusa's native search setup](https://docs.medusajs.com/resources/infrastructure-modules/search). The storefront reports a missing index explicitly. It never uses an Admin key for search. Business search uses Manta Core's company-scoped catalogue and keeps company prices.
+
 ### 4. Start
 
 ```sh

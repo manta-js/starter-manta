@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useDemo } from "@/lib/demo-store"
 import { money, type Product } from "@/lib/data"
 import { cn } from "@/lib/utils"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 export function Brand({ href = "/" }: { href?: string }) {
   return (
@@ -71,7 +72,7 @@ export function ProductPhoto({ product, className }: { product: Product; classNa
   return (
     <Image
       src={/^(https?:|\/)/.test(product.image) ? product.image : `/media/${product.image}`}
-      alt={`${product.name}, ${product.color}`}
+      alt={[product.name, product.color].filter(Boolean).join(", ")}
       width={600}
       height={800}
       unoptimized
@@ -192,7 +193,7 @@ export function Quantity({
 export function ProductCard({ product }: { product: Product }) {
   const demo = useDemo()
   const [quick, setQuick] = useState(false)
-  const variant = product.variants?.find((v) => v.size === "M") ?? product.variants?.[0]
+  const variant = product.variants?.[0]
   return (
     <Card
       className="group gap-0 overflow-visible rounded-none border-0 bg-transparent py-0 shadow-none"
@@ -241,7 +242,7 @@ export function ProductCard({ product }: { product: Product }) {
                   <DialogTitle className="display text-3xl leading-tight">
                     {product.name}
                   </DialogTitle>
-                  <DialogDescription>{product.color} · Relaxed fit</DialogDescription>
+                  <DialogDescription>{product.description || product.category}</DialogDescription>
                 </DialogHeader>
                 <p className="text-lg">
                   {money(variant?.price ?? demo.price(product.id))}
@@ -250,14 +251,14 @@ export function ProductCard({ product }: { product: Product }) {
                   </span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  Quick add selects {variant?.size ?? "an unavailable variant"}. Open the product page for all sizes.
+                  Quick add selects {variant?.size ?? "an unavailable variant"}. Open the product page for all variants.
                 </p>
                 <Button
                   disabled={demo.busy || demo.recovery.pending || !variant}
                   onClick={() => {
                     if (variant) {
                       setQuick(false)
-                      void demo.add([{ productId: product.id, size: variant.size, quantity: 1 }])
+                      void demo.add([{ productId: product.id, variantId: variant.id, size: variant.size, quantity: 1 }])
                     }
                   }}
                 >
@@ -292,6 +293,17 @@ export function ProductCard({ product }: { product: Product }) {
         <p className="text-xs text-muted-foreground">{product.color}</p>
       </CardHeader>
     </Card>
+  )
+}
+export function VariantSelector({product,value,onValueChange,disabled=false}:{product:Product;value:string;onValueChange:(id:string)=>void;disabled?:boolean}) {
+  return (
+    <ToggleGroup type="single" value={value} onValueChange={id=>{if(id)onValueChange(id)}} variant="outline" spacing={2} className="max-w-full flex-wrap justify-start" aria-label="Product variant" disabled={disabled}>
+      {(product.variants??[]).map(variant=>(
+        <ToggleGroupItem key={variant.id} value={variant.id} className="h-auto min-h-10 max-w-full rounded-md border px-3 py-2 text-left break-words whitespace-normal data-[state=on]:bg-primary data-[state=on]:text-primary-foreground" aria-label={`Variant ${variant.size}`}>
+          {variant.size}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 export function QuoteRequest({

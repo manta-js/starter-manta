@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { ArrowRight, ArrowUpRight, MapPin, Pencil } from "lucide-react"
 import { invitationActionAllowed } from "@/lib/commerce"
+import { selectedProductVariant } from "@/lib/product"
 import { useDemo } from "@/lib/demo-store"
 import {
   date,
@@ -567,29 +568,29 @@ export function ReorderPage() {
   const previous = demo.orders.filter((o) => o.scope === demo.scope)
   const ids = [...new Set(previous.flatMap((o) => o.lines.map((l) => l.productId)))]
   const rows = demo.products.filter((p) => ids.includes(p.id) && (p.variants?.length ?? 0) > 0)
-  const defaultSize = (id: string) => {
+  const defaultVariant = (id: string) => {
     const product = demo.productById(id)
-    const previousSize = previous.flatMap((order) => order.lines).find((line) => line.productId === id)?.size
-    return product?.variants?.find((variant) => variant.size === previousSize)?.size ?? product?.variants?.[0]?.size ?? ""
+    const previousLine = previous.flatMap((order) => order.lines).find((line) => line.productId === id)
+    return selectedProductVariant(product,{variantId:previousLine?.variantId || undefined,size:previousLine?.size})?.id ?? ""
   }
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const [variants, setVariants] = useState<Record<string, string>>({})
   const [error, setError] = useState("")
   const controls = (id: string, layout: string) => (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-3">
       <Select
         value={
           variants[id] ??
-          defaultSize(id)
+          defaultVariant(id)
         }
         onValueChange={(value) => setVariants((s) => ({ ...s, [id]: value }))}
       >
-        <SelectTrigger aria-label={`Size for ${demo.productById(id)?.name}`} className="w-20">
-          <SelectValue />
+        <SelectTrigger aria-label={`Variant for ${demo.productById(id)?.name}`} className="h-auto min-h-9 w-56 max-w-full whitespace-normal text-left [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words">
+          <SelectValue placeholder="Choose variant" />
         </SelectTrigger>
         <SelectContent>
-          {(demo.productById(id)?.variants ?? []).map(({ size }) => (
-            <SelectItem key={size} value={size}>
+          {(demo.productById(id)?.variants ?? []).map(({ id:variantId, size }) => (
+            <SelectItem key={variantId} value={variantId}>
               {size}
             </SelectItem>
           ))}
@@ -631,15 +632,12 @@ export function ReorderPage() {
           setError("Use whole quantities between 0 and 99.")
           return
         }
-        const selected = rows
-          .filter((p) => Number(quantities[p.id]) > 0)
-          .map((p) => ({
-            productId: p.id,
-            size:
-              variants[p.id] ??
-              defaultSize(p.id),
-            quantity: Number(quantities[p.id]),
-          }))
+        const selectedRows=rows.filter(p=>Number(quantities[p.id])>0)
+        if(selectedRows.some(p=>!selectedProductVariant(p,{variantId:variants[p.id]??defaultVariant(p.id)}))){setError("Choose an available variant for every selected product.");return}
+        const selected = selectedRows.map(p=>{
+          const variant=selectedProductVariant(p,{variantId:variants[p.id]??defaultVariant(p.id)})!
+          return {productId:p.id,variantId:variant.id,size:variant.size,quantity:Number(quantities[p.id])}
+        })
         if (!selected.length) {
           setError("Choose at least one quantity before adding your selection.")
           return
@@ -677,7 +675,7 @@ export function ReorderPage() {
                   <TableHead className="py-4 pl-6">Product</TableHead>
                   <TableHead className="hidden 2xl:table-cell">Last ordered</TableHead>
                   <TableHead className="text-right">Unit price</TableHead>
-                  <TableHead className="w-56 pr-6 text-right">Size and quantity</TableHead>
+                  <TableHead className="w-56 pr-6 text-right">Variant and quantity</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -701,7 +699,7 @@ export function ReorderPage() {
                     <TableCell className="hidden text-xs text-muted-foreground 2xl:table-cell">
                       {date(previous.find((o) => o.lines.some((l) => l.productId === p.id))!.date)}
                     </TableCell>
-                    <TableCell className="text-right font-medium">{money(p.variants?.find((variant) => variant.size === (variants[p.id] ?? defaultSize(p.id)))?.price ?? demo.price(p.id))}</TableCell>
+                    <TableCell className="text-right font-medium">{money(p.variants?.find((variant) => variant.id === (variants[p.id] ?? defaultVariant(p.id)))?.price ?? demo.price(p.id))}</TableCell>
                     <TableCell className="pr-6">
                       <div className="flex justify-end">{controls(p.id, "desktop")}</div>
                     </TableCell>
@@ -722,13 +720,13 @@ export function ReorderPage() {
                       <p className="font-medium">{p.name}</p>
                       <p className="text-xs text-muted-foreground">{p.color}</p>
                       <p>
-                        {money(p.variants?.find((variant) => variant.size === (variants[p.id] ?? defaultSize(p.id)))?.price ?? demo.price(p.id))}{" "}
+                        {money(p.variants?.find((variant) => variant.id === (variants[p.id] ?? defaultVariant(p.id)))?.price ?? demo.price(p.id))}{" "}
                         <span className="text-xs text-muted-foreground">Price</span>
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="text-xs text-muted-foreground">Size and quantity</p>
+                  <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-xs text-muted-foreground">Variant and quantity</p>
                     {controls(p.id, "mobile")}
                   </div>
                 </CardContent>
@@ -883,7 +881,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                 const p = demo.productById(line.productId)
                 return (
                   (
-                    <div key={`${line.productId}-${line.size}`} className="flex items-center gap-4">
+                    <div key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`} className="flex items-center gap-4">
                       <div className="h-20 w-16 shrink-0 overflow-hidden bg-muted">
                         {p && <ProductPhoto product={p} />}
                       </div>

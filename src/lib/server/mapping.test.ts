@@ -88,3 +88,14 @@ test("merchant product thumbnails retain their full CDN URL and query",()=>{
   const product=mapProduct({id:"custom",title:"Merchant product",thumbnail,variants:[{id:"v",calculated_price:{calculated_amount:39}}]})
   assert.equal(product.image,thumbnail)
 })
+
+
+test("same-size Manta colours retain both options, SKUs and distinct variant labels",()=>{
+  const product=mapProduct({id:"tee",title:"Essential tee",options:[{id:"size",title:"Size"},{id:"colour",title:"Color"}],variants:[
+    {id:"black_m",sku:"MANTA-M-BLACK",options:[{option_id:"size",value:"M"},{option_id:"colour",value:"Black"}],calculated_price:{calculated_amount:39}},
+    {id:"white_m",sku:"MANTA-M-WHITE",options:[{option_id:"size",value:"M"},{option_id:"colour",value:"White"}],calculated_price:{calculated_amount:49}},
+  ]})
+  assert.deepEqual(product.variants!.map(v=>v.options.map(o=>o.value)),[["M","Black"],["M","White"]])
+  assert.deepEqual(product.variants!.map(v=>v.sku),["MANTA-M-BLACK","MANTA-M-WHITE"])
+  assert.notEqual(product.variants![0].size,product.variants![1].size)
+})

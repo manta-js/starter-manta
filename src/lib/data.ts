@@ -12,6 +12,8 @@ export type Address = {
   id?: string
   phone?: string
 }
+export type ProductOption = { id: string; optionId: string; title: string; value: string }
+export type ProductVariant = { id: string; sku: string; size: string; price: number; options: ProductOption[]; image?: string }
 export type Product = {
   id: string
   name: string
@@ -24,7 +26,12 @@ export type Product = {
   badge?: string
   handle?: string
   nativeId?: string
-  variants?: { id: string; size: string; price: number }[]
+  description: string
+  specifications: { label: string; value: string }[]
+  material: string
+  packaging: string
+  care: string
+  variants?: ProductVariant[]
 }
 export type Order = {
   id: string

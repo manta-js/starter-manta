@@ -275,15 +275,15 @@ export function RegisterPage({ business = false, invitationToken }: { business?:
 const questions = [
   [
     "When will my order arrive?",
-    "Standard delivery in mainland France takes 2 to 4 working days after dispatch. The connected store will show available delivery methods at checkout.",
+    "Available delivery methods, shipping costs and taxes are confirmed at checkout. Contact the merchant for product-specific lead times.",
   ],
   [
     "How do returns work?",
-    "Personal purchases can be returned unworn within 30 days. Business orders follow the terms agreed with your company.",
+    "Return conditions depend on the product and purchase terms. Contact the merchant before returning an item. Business orders follow the terms agreed with your company.",
   ],
   [
-    "How do I choose my size?",
-    "Our pieces have a relaxed fit. Open the size guide on any product page to compare sample chest measurements.",
+    "How do I choose a product variant?",
+    "Check the variant options, reference and product details on the product page. Select the exact combination your purchase requires; ask the merchant if a specification is missing.",
   ],
   [
     "How do I access a business workspace?",

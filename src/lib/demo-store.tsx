@@ -124,9 +124,15 @@ function useDemoValue(config: PublicCommerceConfig) {
     go("/login")
   })
   const add = async (lines: CartLine[], open = true) => safe(async () => {
+    const initiatingScope=scopeRef.current
+    if(initiatingScope!==scope)throw new Error("Your workspace changed. Choose the product in the current workspace.")
     if(scope!=="personal"&&(recovery.pending||sessionStorage.getItem(recoveryKey(scope))))throw new Error("Resolve the unconfirmed cart before adding products.")
     const creating=scope!=="personal"&&!current?.cart.id
     if(creating){sessionStorage.setItem(recoveryKey(scope),"pending");setRecovery({pending:true,carts:[],loading:false});setCartOpen(true)}
+    // Establish the signed native cart reference before the first personal line write.
+    // A lost add confirmation can then be recovered by reloading the same cart.
+    if(scope==="personal"&&!current?.cart.id)await mutate("ensureCart")
+    if(scopeRef.current!==initiatingScope)throw new Error("Your workspace changed. Choose the product in the current workspace.")
     await mutate("add", { lines })
     if(creating&&scopeRef.current===scope){sessionStorage.removeItem(recoveryKey(scope));setRecovery({pending:false,carts:[],loading:false})}
     if (open && scopeRef.current === scope) setCartOpen(true)

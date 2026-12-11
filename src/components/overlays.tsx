@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+import { useProductSearch } from "@/hooks/use-product-search"
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react"
 import { useDemo } from "@/lib/demo-store"
 import { money } from "@/lib/data"
@@ -29,11 +31,13 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import { Toaster } from "@/components/ui/sonner"
-import { EmptyPanel, ProductPhoto, Quantity, QuoteRequest } from "./shared"
+import { EmptyPanel, ProductPhoto, Quantity, QuoteRequest, Notice } from "./shared"
 import { CartRecoveryWidget } from "./recovery"
 
 export function Overlays() {
   const demo = useDemo()
+  const [searchQuery, setSearchQuery] = useState("")
+  const search = useProductSearch(searchQuery, demo.searchOpen)
   return (
     <>
       <Toaster theme="light" position="bottom-right" closeButton />
@@ -123,15 +127,15 @@ export function Overlays() {
           )}
         </SheetContent>
       </Sheet>
-      <CommandDialog open={demo.searchOpen} onOpenChange={demo.setSearchOpen}>
-        <CommandInput placeholder="Search products…" />
-        <CommandList className="max-h-96">
-          <CommandEmpty>No products found. Try a tee or sweatshirt.</CommandEmpty>
+      <CommandDialog title="Search products" description="Search the product catalogue." open={demo.searchOpen} onOpenChange={(open)=>{demo.setSearchOpen(open);if(!open)setSearchQuery("")}} commandProps={{shouldFilter:false}}>
+        <CommandInput placeholder="Search products…" value={searchQuery} onValueChange={setSearchQuery} />
+        <CommandList className="max-h-96" data-testid="search-results" data-query={searchQuery.trim()} aria-busy={search.loading}>
+          {search.loading ? <p role="status" className="p-6 text-sm text-muted-foreground">Searching products…</p> : search.error ? <Notice title="Search unavailable">{search.error}</Notice> : <CommandEmpty>No products found.</CommandEmpty>}
           <CommandGroup heading="Products">
-            {demo.products.map((product) => (
+            {search.products.map((product) => (
               <CommandItem
                 key={product.id}
-                value={`${product.name} ${product.category}`}
+                value={product.id}
                 onSelect={() => demo.go(demo.href(`/products/${product.id}`))}
                 className="gap-4 p-3"
               >
