@@ -26,3 +26,6 @@ export function usePrivateToken() {
   },[hasToken,incoming,pathname,router])
   return token
 }
+
+/** Scrub private-link queries even while commerce bootstrap is loading or down. */
+export function PrivateTokenCapture() { usePrivateToken(); return null }

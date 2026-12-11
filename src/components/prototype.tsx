@@ -2,6 +2,7 @@
 
 import { Suspense } from "react"
 import { usePathname } from "next/navigation"
+import { PrivateTokenCapture } from "@/hooks/use-private-token"
 import { useDemo } from "@/lib/demo-store"
 import { canShop } from "@/lib/commerce"
 import { Button } from "@/components/ui/button"
@@ -136,8 +137,10 @@ function Router() {
   )
 }
 export default function MantaPrototype() {
+  const path = usePathname()
   return (
     <Suspense fallback={<Boot />}>
+      {["/business-invitation", "/reset-password"].includes(path) && <PrivateTokenCapture />}
       <Router />
     </Suspense>
   )
