@@ -245,7 +245,7 @@ export function ProductCard({ product }: { product: Product }) {
                   <DialogDescription>{product.description || product.category}</DialogDescription>
                 </DialogHeader>
                 <p className="text-lg">
-                  {money(variant?.price ?? demo.price(product.id))}
+                  {money(variant?.price ?? product.price)}
                   <span className="ml-2 text-xs text-muted-foreground">
                     Price
                   </span>
@@ -286,7 +286,7 @@ export function ProductCard({ product }: { product: Product }) {
             </Button>
           </CardTitle>
           <p className="text-sm whitespace-nowrap">
-            {money(demo.price(product.id))}
+            {money(product.price)}
             <span className="ml-1 text-xs text-muted-foreground">Price</span>
           </p>
         </div>

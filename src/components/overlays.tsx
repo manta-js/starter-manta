@@ -146,7 +146,7 @@ export function Overlays() {
                   <p className="font-medium">{product.name}</p>
                   <p className="text-xs text-muted-foreground">{product.collection}</p>
                 </div>
-                <span className="text-sm">{money(demo.price(product.id))}</span>
+                <span className="text-sm">{money(product.price)}</span>
               </CommandItem>
             ))}
           </CommandGroup>

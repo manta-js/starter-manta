@@ -193,7 +193,7 @@ export function CatalogPage() {
   }
   const filtered = searchResults.products
     .filter((p) => (category === "all" || p.category === category) && (!collection || p.collection === collection))
-    .toSorted((a, b) => (sort === "price" ? demo.price(a.id) - demo.price(b.id) : 0))
+    .toSorted((a, b) => (sort === "price" ? a.price - b.price : 0))
   return (
     <div className={demo.business ? "" : "page-width py-10 sm:py-12"} data-testid="catalog-results" aria-busy={searchResults.loading}>
       <PageHeader
