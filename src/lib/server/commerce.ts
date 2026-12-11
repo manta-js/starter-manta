@@ -243,6 +243,12 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   if(["uploadBankProof","bankOrder","downloadBankProof"].includes(action)){
     if(!customer||!bankFeature?.read)throw new CommerceError("Authenticated Bank history is unavailable",403)
     const orderId=input.orderId===undefined?undefined:identifier(input.orderId)
+    if(orderId){
+      // Bind the generic Bank API to the UI workspace too. A Buyer may belong
+      // to several Companies, but an action in A must not target an Order in B.
+      const scoped=business?await companyApi(scope,"order",{orderId}):await fetchMedusa(`/store/orders/${orderId}`,"GET",undefined,{fields:"id"})
+      if(object(scoped.order).id!==orderId)throw new CommerceError("This order is not part of the current workspace",403)
+    }
     const cart=orderId?null:await getCart();if(!orderId&&!cart)throw new CommerceError("Cart is unavailable",404)
     if(action==="downloadBankProof"){
       const type=orderId?"orders":"carts",id=orderId??identifier(cart!.id),proofId=identifier(input.proofId)
