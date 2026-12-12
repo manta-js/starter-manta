@@ -102,7 +102,7 @@ function useDemoValue(config: PublicCommerceConfig) {
       const message = failure instanceof Error ? failure.message : "The request could not be completed."
       if (requestedScope === scopeRef.current) setError(message)
       // Do not retry writes: their result may already have persisted in Medusa.
-      throw new Error(message)
+      throw failure instanceof Error ? failure : new Error(message)
     } finally {
       inFlight.current = false
       setBusy(false)
