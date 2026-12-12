@@ -22,7 +22,7 @@ const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(va
 const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -331,6 +331,19 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const values={...mapAddress(address),address:address.address_1,email:customer?.email,name:[text(address.first_name),text(address.last_name)].join(" ").trim()||`${customer?.firstName} ${customer?.lastName}`,phone:text(address.phone)||customer?.phone}
     await prepareCart(cart,values)
     const quote=await companyApi(scope,"requestQuote",{cartId:cart.id,message:[text(input.title),text(input.message)].filter(Boolean).join("\n")});result={recordId:object(quote.proposition).id}
+  }
+  if (action === "negotiationMessages") {
+    if (!business) throw new CommerceError("Select a company workspace",403)
+    const page = await companyApi(scope,"negotiationMessages",{negotiationId:identifier(input.id),offset:input.offset,limit:10})
+    if (!Array.isArray(page.messages) || !Number.isSafeInteger(page.count) || !Number.isSafeInteger(page.offset) || !Number.isSafeInteger(page.limit)) throw new CommerceError("Message history is unavailable",502)
+    result = {messages:page.messages,count:page.count,offset:page.offset,limit:page.limit}
+  }
+  if (["reviseNegotiation", "sendNegotiationMessage", "cancelNegotiation"].includes(action)) {
+    if (!business) throw new CommerceError("Select a company workspace",403)
+    const record = object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition)
+    if (!Number.isSafeInteger(input.revision) || input.revision !== record.revision) throw new CommerceError("This offer has changed. Refresh and review the current revision before sending again.",409)
+    await companyApi(scope,action,{negotiationId:record.id,revision:input.revision,message:input.message})
+    result = {recordId:record.id}
   }
   if(action==="updateRecord") {
     if(!business)throw new CommerceError("Select a company workspace",403)

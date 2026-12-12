@@ -1,7 +1,7 @@
 "use client"
 import { useEffect, useRef, useState } from "react"
 import { useDemo } from "@/lib/demo-store"
-import type { BankView } from "@/lib/extensions"
+import { bankProofUploadAllowed, bankReviewLabel, type BankView } from "@/lib/extensions"
 import { Button } from "./ui/button"
 import { Card, CardHeader, CardTitle, CardContent } from "./ui/card"
 import { Input } from "./ui/input"
@@ -285,6 +285,10 @@ function BankDetails({
       {state && (
         <>
           <p>{state.message}</p>
+          <p>Proof review: {state.proof ? bankReviewLabel(state.status) : "Awaiting submission"}</p>
+          {state.review_reason && <Notice title="Merchant review reason">{state.review_reason}</Notice>}
+          <p>Order acceptance: {state.accepted === undefined ? "Unavailable" : state.accepted ? "Accepted" : "Awaiting acceptance"}</p>
+          <p>Preparation: {state.preparation_allowed === undefined ? "Unavailable" : state.preparation_allowed ? "Allowed" : "On hold"}</p>
           <p>
             Received: {Number(state.totals.paid).toFixed(2)}{" "}
             {state.totals.currency_code.toUpperCase()} · Remaining:{" "}
@@ -292,6 +296,7 @@ function BankDetails({
           </p>
         </>
       )}
+      {!state && !!view.proofs?.length && <p>Proof submitted privately — merchant review follows order confirmation.</p>}
       {(view.proofs ?? []).map((proof) => (
         <div key={proof.id} className="flex flex-wrap items-center gap-3">
           <span>{proof.filename}</span>
@@ -320,9 +325,10 @@ function BankDetails({
         Uploading or accepting evidence does not mean funds have been received. The merchant records
         actual funds separately.
       </Notice>
-      {demo.extensions.bankTransfer?.canInitiate && (
+      {bankProofUploadAllowed(view, demo.extensions.bankTransfer?.canInitiate === true && demo.extensions.bankTransfer.enabled !== false && demo.extensions.bankTransfer.available !== false) && (
         <ProofUpload orderId={orderId} onComplete={refresh} />
       )}
+      {state?.committed && state.proof && state.status !== "rejected" && <p className="text-sm text-muted-foreground">This proof is frozen after order confirmation. Ask the merchant to reject it before submitting a replacement.</p>}
       {error && <Notice title="Proof unavailable">{error}</Notice>}
     </div>
   )

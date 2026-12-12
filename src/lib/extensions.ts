@@ -14,7 +14,14 @@ export type BankProof = {
   created_at: string
 }
 export type BankView = {
+  order?: { status?: string }
+  cart?: { completed_at?: string | null }
   bank_transfer?: {
+    status?: string
+    committed?: boolean
+    accepted?: boolean
+    preparation_allowed?: boolean
+    review_reason?: string | null
     message: string
     instructions: string
     reference: string
@@ -22,7 +29,7 @@ export type BankView = {
     proof?: BankProof | null
   } | null
   proofs?: BankProof[]
-  bank_transfer_settings?: { instructions: string; reference?: string; proof_required: boolean }
+  bank_transfer_settings?: { instructions: string; reference?: string; proof_required: boolean; enabled?: boolean }
 }
 export type CreditView = {
   enabled?: boolean
@@ -72,4 +79,17 @@ export type ExtensionState = {
 /** Optional rules never block personal/Core-only checkout; explicit refusals do. */
 export function purchaseCheckoutAllowed(purchase?: PurchaseView): boolean {
   return purchase?.minimum.allowed !== false && !(purchase?.quantities.some(rule => !rule.allowed) ?? false)
+}
+
+/** Mirror the public Bank upload contract; the backend still checks resource access. */
+export function bankProofUploadAllowed(view: {bank_transfer?: {committed?: boolean; proof?: {id: string} | null; status?: string} | null; order?: {status?: string}; cart?: {completed_at?: string | null}; bank_transfer_settings?: {enabled?: boolean}}, canInitiate: boolean): boolean {
+  if (!canInitiate || view.bank_transfer_settings?.enabled === false || view.order?.status === "canceled" || view.cart?.completed_at) return false
+  const state = view.bank_transfer
+  return !(state?.committed && state.proof && state.status !== "rejected")
+}
+export function bankReviewLabel(status?: string): string {
+  if (status === "pending") return "Submitted — awaiting review"
+  if (status === "approved") return "Accepted"
+  if (status === "rejected") return "Rejected"
+  return status ? `Review status: ${status}` : "Awaiting submission"
 }

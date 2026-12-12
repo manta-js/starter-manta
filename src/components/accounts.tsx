@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, MapPin, Pencil } from "lucide-react"
 import { invitationActionAllowed } from "@/lib/commerce"
 import { selectedProductVariant } from "@/lib/product"
@@ -10,6 +10,7 @@ import {
   date,
   money,
   type CommercialRecord,
+  type CommercialMessagePage,
 } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -852,12 +854,44 @@ export function CommercialPage({ kind }: { kind: "quote" | "proposal" }) {
           )}
         </div>
       </AccountTemplateState>
-      <CommercialDetail record={selected} onClose={() => setSelectedId(null)} />
+      <CommercialDetail key={`${demo.scope}:${selected?.id ?? "closed"}`} record={selected} onClose={() => setSelectedId(null)} />
     </>
   )
 }
 function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onClose: () => void }) {
   const demo = useDemo()
+  const [message, setMessage] = useState("")
+  const [observedRevision, setObservedRevision] = useState(record?.revision)
+  const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
+  const [historyPage, setHistoryPage] = useState(0)
+  const [messagePage, setMessagePage] = useState(0)
+  const [loadedMessages, setMessages] = useState<{key: string; page: CommercialMessagePage} | null>(null)
+  const [messageFailure, setMessageFailure] = useState<{key: string; message: string} | null>(null)
+  const [conversationVersion, setConversationVersion] = useState(0)
+  const recordId = record?.id
+  const messageKey = `${recordId}:${record?.revision}:${messagePage}:${conversationVersion}`
+  const messages = loadedMessages?.key === messageKey ? loadedMessages.page : null
+  const messageError = messageFailure?.key === messageKey ? messageFailure.message : ""
+  const messagesLoading = !!recordId && !messages && !messageError
+  const readMessages = useRef(demo.readNegotiationMessages)
+  useEffect(() => { readMessages.current = demo.readNegotiationMessages }, [demo.readNegotiationMessages])
+  useEffect(() => {
+    if (!recordId) return
+    let active = true
+    void readMessages.current(recordId,messagePage * 10).then(page => {if (active) setMessages({key:messageKey,page})}).catch(failure => {if (active) setMessageFailure({key:messageKey,message:failure instanceof Error ? failure.message : "Message history unavailable"})})
+    return () => {active = false}
+  }, [recordId, messagePage, messageKey])
+  const stale = observedRevision !== record?.revision
+  const respond = async (operation: "reviseNegotiation" | "sendNegotiationMessage" | "cancelNegotiation") => {
+    if (!record || !Number.isSafeInteger(observedRevision)) return
+    setError(""); setNotice("")
+    try {
+      await demo.respondNegotiation(record.id, operation, observedRevision!, message)
+      setMessage(""); setObservedRevision(undefined); setConversationVersion(value => value + 1)
+      setNotice("Response recorded. Review the current revision before responding again.")
+    } catch (failure) { setObservedRevision(undefined); setError(failure instanceof Error ? failure.message : "Response could not be confirmed. Refresh and review before trying again.") }
+  }
   return (
     <Dialog
       open={!!record}
@@ -900,15 +934,36 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                 <span>Offer total</span>
                 <span>{money(record.total)}</span>
               </div>
-              {record.message && (
-                <Card className="gap-0 bg-muted/50 py-0 shadow-none">
-                  <CardContent className="p-4 text-sm leading-6">{record.message}</CardContent>
-                </Card>
-              )}
+              <p className="text-sm">Current revision: {record.revision}</p>
+              <div className="space-y-3">
+                <p className="font-medium">Conversation</p>
+                {messagesLoading && <p role="status">Loading conversation…</p>}
+                {messageError && <Notice title="Conversation unavailable">{messageError}</Notice>}
+                {!messagesLoading && !messageError && messages?.count === 0 && <p className="text-sm text-muted-foreground">No messages yet.</p>}
+                {!messagesLoading && !messageError && (messages?.messages ?? []).map(item => <Card key={item.id} className="gap-0 bg-muted/50 py-0 shadow-none"><CardContent className="space-y-2 p-4 text-sm"><p>{item.author_type}{item.created_at ? ` · ${date(item.created_at)}` : ""}</p><p className="whitespace-pre-wrap break-words">{item.text}</p></CardContent></Card>)}
+                {messages && <div className="flex flex-wrap items-center gap-2"><Button variant="outline" disabled={demo.busy || messagesLoading || !messagePage} onClick={() => setMessagePage(page => page - 1)}>Previous messages</Button><span className="text-sm">{messages.count} messages · Page {messagePage + 1}</span><Button variant="outline" disabled={demo.busy || messagesLoading || messages.offset + messages.limit >= messages.count} onClick={() => setMessagePage(page => page + 1)}>More messages</Button></div>}
+                <p className="font-medium">Revision history</p>
+                {!record.history?.length && <p className="text-sm text-muted-foreground">No history available.</p>}
+                {(record.history ?? []).slice(historyPage * 10, (historyPage + 1) * 10).map((entry, index) => <p key={`${historyPage}-${index}`} className="text-sm whitespace-pre-wrap break-words">{entry.action}{entry.revision ? ` · Revision ${entry.revision}` : ""}{entry.created_at ? ` · ${date(entry.created_at)}` : ""}{entry.message ? ` — ${entry.message}` : ""}</p>)}
+                {!!record.history?.length && <div className="flex gap-2"><Button variant="outline" disabled={!historyPage} onClick={() => setHistoryPage(page => page - 1)}>Previous events</Button><Button variant="outline" disabled={(historyPage + 1) * 10 >= record.history.length} onClick={() => setHistoryPage(page => page + 1)}>More events</Button></div>}
+              </div>
+              {!!record.conversationActions?.length && <div className="space-y-3">
+                <Label htmlFor={`negotiation-message-${record.id}`}>Message to your account team</Label>
+                <Textarea id={`negotiation-message-${record.id}`} value={message} maxLength={4000} disabled={demo.busy} onChange={event => setMessage(event.target.value)} />
+                {stale && <Notice title="Review the current revision">Your response has not been sent against this revision. Read the current terms and conversation, then acknowledge revision {record.revision}.</Notice>}
+                <Button variant="outline" disabled={demo.busy} onClick={() => {setObservedRevision(record.revision); setError("")}}>I have reviewed revision {record.revision}</Button>
+                <div className="flex flex-wrap gap-2">
+                  {record.conversationActions.includes("sendNegotiationMessage") && <Button disabled={demo.busy || stale || !message.trim()} onClick={() => void respond("sendNegotiationMessage")}>Send message</Button>}
+                  {record.conversationActions.includes("reviseNegotiation") && <Button variant="outline" disabled={demo.busy || stale || !message.trim()} onClick={() => void respond("reviseNegotiation")}>Request changes</Button>}
+                  {record.conversationActions.includes("cancelNegotiation") && <Button variant="outline" disabled={demo.busy || stale} onClick={() => void respond("cancelNegotiation")}>Cancel request</Button>}
+                </div>
+              </div>}
+              {notice && <p role="status">{notice}</p>}
+              {error && <Notice title="Response not confirmed">{error}</Notice>}
+              <Button variant="outline" disabled={demo.busy} onClick={() => {void demo.refreshCommercial().then(() => setConversationVersion(value => value + 1)).catch(failure => setError(failure instanceof Error ? failure.message : "Refresh failed"))}}>Refresh conversation</Button>
               {record.status === "In review" ? (
                 <Notice>
-                  Your request is being reviewed. Your proposed terms will appear here. New requests
-                  can be disabled while this previous quote remains available.
+                  {record.negotiationStatus === "changes_requested" ? "Your requested changes are awaiting a revised offer from the merchant. You can continue the conversation. A new change request becomes available when the merchant publishes revised terms." : "Your request is being reviewed. Your proposed terms will appear here. New requests can be disabled while this previous quote remains available."}
                 </Notice>
               ) : record.status === "Accepted" ? (
                 <Notice title="Agreement confirmed">The accepted agreement has created an order. Acceptance does not mean payment has been collected.</Notice>
@@ -933,7 +988,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                 <>
                   <Button
                     variant="outline"
-                    disabled={demo.busy || !record.allowedActions?.includes("decline")}
+                    disabled={demo.busy || stale || !record.allowedActions?.includes("decline")}
                     onClick={() => {
                       demo.updateRecord(record.id, "Declined")
                     }}
@@ -941,7 +996,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                     Decline offer
                   </Button>
                   <Button
-                    disabled={demo.busy || !!record.paymentOptions?.length || !record.allowedActions?.includes("accept")}
+                    disabled={demo.busy || stale || !!record.paymentOptions?.length || !record.allowedActions?.includes("accept")}
                     onClick={() => {
                       demo.updateRecord(record.id, "Accepted")
                     }}
