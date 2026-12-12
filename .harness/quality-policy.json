@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "required_checks": [
+    "Unit tests",
+    "Types",
+    "Lint",
+    "Build",
+    "Common storefront release",
+    "Secrets",
+    "Dependencies",
+    "Static code review"
+  ],
+  "required_audits": ["security", "performance", "ci", "code", "components"],
+  "max_age_seconds": {"Dependencies": 86400}
+}
