@@ -13,6 +13,7 @@ import { getConfig } from "./config"
 import { companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields } from "./product-search"
 import { companyRequest, listCompanyPages, listCompanyResourcePages } from "./company-protocol"
 import { readCapabilities } from "./commercial"
+import { documentRequest } from "./document-protocol"
 import { object, array, text, mapProduct, mapCart, emptyCart, mapOrder, mapAddress, mapNegotiation, shippingAddressTarget, type Entity } from "./mapping"
 
 export class CommerceError extends Error { constructor(message:string, public status=400) { super(message) } }
@@ -22,7 +23,7 @@ const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(va
 const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -178,7 +179,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     catch(error){if(!(error instanceof CommerceError)||error.status!==404)throw error}
   }
   const availableMethods=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer)
-  const extensions:ExtensionState={purchaseRules:capabilities?.purchaseRules,companyCredit:capabilities?.companyCredit,bankTransfer:bankFeature,paymentMethods:availableMethods}
+  const extensions:ExtensionState={documents:capabilities?.documents,purchaseRules:capabilities?.purchaseRules,companyCredit:capabilities?.companyCredit,bankTransfer:bankFeature,paymentMethods:availableMethods}
   const shopping=business || mode!=="b2b"
   if(!shopping && !["snapshot","login","logout","register","acceptInvitation","updateAddress","updateProfile"].includes(action)) throw new CommerceError("Use an authorised company workspace to shop",403)
   if(action==="search") {
@@ -331,6 +332,26 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const values={...mapAddress(address),address:address.address_1,email:customer?.email,name:[text(address.first_name),text(address.last_name)].join(" ").trim()||`${customer?.firstName} ${customer?.lastName}`,phone:text(address.phone)||customer?.phone}
     await prepareCart(cart,values)
     const quote=await companyApi(scope,"requestQuote",{cartId:cart.id,message:[text(input.title),text(input.message)].filter(Boolean).join("\n")});result={recordId:object(quote.proposition).id}
+  }
+  if (["documents", "document", "generateLineSheet"].includes(action)) {
+    const feature = capabilities?.documents
+    if (!business || !customer || !feature?.installed || !feature.read) throw new CommerceError("Company documents are unavailable",403)
+    if (action === "generateLineSheet" && !feature.canInitiate) throw new CommerceError("New catalogue exports are disabled",403)
+    let request
+    try { request = documentRequest(scope,action,config,input) }
+    catch (failure) { throw new CommerceError(failure instanceof Error ? failure.message : "Invalid document request",400) }
+    const response = await fetchMedusa(request.path,request.method,request.body,request.query)
+    const publicDocument = (value: unknown) => {
+      const document = object(value)
+      if (typeof document.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(document.id) || !text(document.filename) || !text(document.format) || !["queued","running","uploading","ready","failed","cancelled"].includes(text(document.status))) throw new CommerceError("Document status is unavailable",502)
+      const metadata = object(document.metadata), progress = document.progress == null ? null : object(document.progress)
+      if (progress && (typeof progress.completed !== "number" || !Number.isFinite(progress.completed) || (progress.total !== undefined && (typeof progress.total !== "number" || !Number.isFinite(progress.total))))) throw new CommerceError("Document progress is unavailable",502)
+      return {id:document.id,filename:text(document.filename),format:text(document.format),status:document.status,created_at:text(document.created_at)||undefined,requested_at:text(document.requested_at)||null,progress:progress ? {completed:progress.completed,total:progress.total,phase:text(progress.phase)||undefined} : null,error_code:text(document.error_code)||null,metadata:{company_id:text(metadata.company_id)||undefined,order_id:text(metadata.order_id)||undefined,fulfillment_id:text(metadata.fulfillment_id)||undefined}}
+    }
+    if (action === "documents") {
+      if (!Array.isArray(response.documents) || !Number.isSafeInteger(response.count) || Number(response.count) < 0 || !Number.isSafeInteger(response.offset) || Number(response.offset) < 0 || !Number.isSafeInteger(response.limit) || Number(response.limit) < 1) throw new CommerceError("Document history is unavailable",502)
+      result = {documentPage:{documents:response.documents.map(publicDocument),count:response.count,offset:response.offset,limit:response.limit}}
+    } else result = {document:publicDocument(response.document)}
   }
   if (action === "negotiationMessages") {
     if (!business) throw new CommerceError("Select a company workspace",403)

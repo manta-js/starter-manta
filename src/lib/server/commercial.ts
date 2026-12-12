@@ -10,6 +10,7 @@ export type Capabilities = {
   purchaseRules?: Feature & {enabled?:boolean}
   companyCredit?: Feature & {enabled?:boolean}
   bankTransfer?: Feature & {enabled?:boolean;available?:boolean}
+  documents?: Feature
   quotation: Feature
   salesProposals: Feature
 }
@@ -23,7 +24,7 @@ export function readCapabilities(value: unknown): Capabilities {
     !["mixed", "b2b_only"].includes(data.mode)
   )
     throw new Error("Version de capacités incompatible")
-  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer].filter(v=>v!==undefined) as Feature[]]) {
+  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer,data.documents].filter(v=>v!==undefined) as Feature[]]) {
     if (
       !feature ||
       [feature.installed, feature.read, feature.canInitiate].some(

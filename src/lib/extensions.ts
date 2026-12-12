@@ -64,6 +64,7 @@ export type PurchaseView = {
   quantities: { product_id: string; quantity: number; minimum_quantity: number; allowed: boolean }[]
 }
 export type ExtensionState = {
+  documents?: ExtensionFeature
   productRuleError?: string
   paymentPrepared?: boolean
   purchaseRules?: ExtensionFeature
