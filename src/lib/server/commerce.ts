@@ -342,7 +342,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     // Approval locks the reviewed Cart. A matching signed review resumes without
     // rewriting delivery or taxes; any changed input requires a new native review.
     const shipping=reuse&&prior?{options:prior.shippingOptions,selected:prior.selectedShippingOptionId}:await prepareCart(cart,input)
-    let reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
+    const reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
     const providerId=input.providerId?identifier(input.providerId):undefined
     if(providerId){const available=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer);if(!available.some(method=>method.id===providerId))throw new CommerceError("Choose an available payment method",409)}
     // Review has no external payment effect. Payment preparation starts only
