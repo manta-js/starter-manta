@@ -70,3 +70,12 @@ test('business admission uses its region currency and selected supported country
   assert.throws(()=>buildAdmissionPayload({...input,country:'US'},{currency_code:'gbp',countries:[{iso_2:'gb'}]}),/country/)
   assert.throws(()=>buildAdmissionPayload(input,{currency_code:'gbp',countries:[]}),/country/)
 })
+
+test('workspace roles and native member role updates keep Company and customer identities separate',async()=>{
+ const {workspaceRole}=await import('../src/lib/server/company-protocol.ts')
+ assert.equal(workspaceRole(undefined),'admin');assert.equal(workspaceRole('employee'),'employee');assert.throws(()=>workspaceRole('owner'))
+ assert.deepEqual(companyRequest('company_a','setMemberRole',{customerId:'customer_b',role:'employee'}),{path:'/store/b2b/companies/company_a/buyers/customer_b/role',method:'POST',body:{role:'employee'}})
+ assert.deepEqual(companyRequest('company_a','inviteMember',{email:'Buyer@example.com',role:'employee'}).body,{email:'Buyer@example.com',role:'employee'})
+ assert.throws(()=>companyRequest('company_a','setMemberRole',{customerId:'../other',role:'admin'}))
+ assert.throws(()=>companyRequest('company_a','setMemberRole',{customerId:'customer_b',role:'owner'}))
+})

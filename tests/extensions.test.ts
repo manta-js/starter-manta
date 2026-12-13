@@ -174,3 +174,13 @@ test('variant lot batch requests preserve Company scope and accept only bounded 
  assert.throws(()=>extensionRequest('personal','productRules',{variantIds:['variant_a']}))
  for(const ids of [[],['variant_a','variant_a'],['../another'],Array.from({length:101},(_,i)=>'variant_'+i)]) assert.throws(()=>extensionRequest('company_a','productRules',{variantIds:ids}))
 })
+
+test('generic Core discovery enables Lists and Approvals and rejects malformed capability flags',async()=>{
+ const {readCapabilities}=await import('../src/lib/server/commercial.ts')
+ const feature={installed:true,read:true,canInitiate:true,enabled:true}
+ const response={version:1,core:true,mode:'mixed',quotation:{installed:false,read:false,canInitiate:false},salesProposals:{installed:false,read:false,canInitiate:false},extensions:{lists:feature,approvals:feature,'purchase-rules':feature}}
+ const result=readCapabilities(response)
+ assert.deepEqual(result.lists,feature);assert.deepEqual(result.approvals,feature);assert.deepEqual(result.purchaseRules,feature)
+ assert.throws(()=>readCapabilities({...response,extensions:{lists:{...feature,enabled:'yes'}}}))
+ assert.throws(()=>readCapabilities({...response,extensions:[]}))
+})

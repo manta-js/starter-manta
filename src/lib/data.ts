@@ -15,7 +15,6 @@ export type Address = {
 export type ProductOption = { id: string; optionId: string; title: string; value: string }
 export type ProductVariant = { quantityMultiple?: number; id: string; sku: string; size: string; price: number; options: ProductOption[]; image?: string }
 export type Product = {
-  minimumQuantity?:number
   id: string
   name: string
   collection: string
