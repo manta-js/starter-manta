@@ -184,3 +184,8 @@ test('generic Core discovery enables Lists and Approvals and rejects malformed c
  assert.throws(()=>readCapabilities({...response,extensions:{lists:{...feature,enabled:'yes'}}}))
  assert.throws(()=>readCapabilities({...response,extensions:[]}))
 })
+
+test("Company Bank uses the checked Core payment path while personal Bank remains native",()=>{
+ assert.deepEqual(extensionRequest("company_a","bankSession",{cartId:"cart_a",providerId:"pp_bank-transfer_bank"}),{path:"/store/b2b/companies/company_a/carts/cart_a/payment-sessions",method:"POST",body:{provider_id:"pp_bank-transfer_bank"}})
+ assert.deepEqual(extensionRequest("personal","bankSession",{cartId:"cart_a",providerId:"pp_bank-transfer_bank"}),{path:"/store/bank-transfers/carts/cart_a/payment-session",method:"POST",body:{provider_id:"pp_bank-transfer_bank"}})
+})
