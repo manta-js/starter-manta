@@ -1,3 +1,4 @@
+import {cartLineIntentId,cartLineIntentRequest,cartLineIntentStatus} from "./cart-line-intent"
 import {approvalRequest,readCartApproval,readDraftApproval} from "./approval-protocol"
 import {listRequest} from "./lists-protocol"
 import {purchaseIsLocked} from "../approvals"
@@ -286,9 +287,18 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   }
   const getCart=async()=> {const id=session.carts[scope]; if(!id)return null; try { const response=business?await companyApi(scope,"cart",{cartId:id}):await fetchMedusa(`/store/carts/${identifier(id)}`,"GET",undefined,{fields:cartFields}); const cart=object(response.cart); if(cart.completed_at) {if(!business&&!customer)session.pendingGuestOrderCart=identifier(cart.id);delete session.carts[scope];save();return null} return cart } catch(error) {if(error instanceof CommerceError && error.status===404){delete session.carts[scope];save();return null}throw error} }
   const makeCart=async(persist=true)=> {const response=business?await companyApi(scope,"createCart",{region_id:config.region,sales_channel_id:config.channel,email:customer?.email}):await fetchMedusa("/store/carts","POST",{region_id:config.region,sales_channel_id:config.channel,...(customer?{email:customer.email}:{})}); const cart=object(response.cart);identifier(cart.id);if(persist){session.carts[scope]=text(cart.id);save()}return cart}
-  const addLines=async(cart:Entity,lines:unknown)=> {
+  const addLines=async(cart:Entity,lines:unknown,intentId?:string)=> {
     if(!Array.isArray(lines)||!lines.length||lines.length>100)throw new CommerceError("Choose between 1 and 100 lines")
     const additions=lines.map(entry=>{const line=object(entry),product=products.find(p=>p.id===line.productId),variant=selectedProductVariant(product,line);if(!variant)throw new CommerceError("This product variant is unavailable");return {variant_id:variant.id,quantity:quantity(line.quantity)}})
+    if(intentId){
+      const request=cartLineIntentRequest(identifier(cart.id),additions,intentId,business?scope:undefined)
+      const response=await fetchMedusa(request.path,request.method,request.body)
+      let status:"pending"|"completed"
+      try{status=cartLineIntentStatus(response,intentId,identifier(cart.id))}
+      catch{throw new CommerceError("Medusa returned an invalid cart update confirmation. Refresh before trying again.",502)}
+      if(status==="pending")throw new CommerceError("Your cart update is still being processed. Refresh before trying again.",409)
+      return
+    }
     if(business){if(additions.length===1)await companyApi(scope,"addLine",{cartId:cart.id,...additions[0]});else await companyApi(scope,"addLines",{cartId:cart.id,items:additions})}
     else for(const line of additions)await fetchMedusa(`/store/carts/${identifier(cart.id)}/line-items`,"POST",line)
   }
@@ -309,7 +319,11 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     result={listTransferred:true}
   }
   if(action==="ensureCart"&&!await getCart())await makeCart()
-  if(action==="add") {const cart=await getCart()||await makeCart();await addLines(cart,input.lines)}
+  if(action==="add") {
+    let intentId:string
+    try{intentId=cartLineIntentId(input.intentId)}catch{throw new CommerceError("Invalid cart update intent",400)}
+    const cart=await getCart()||await makeCart();await addLines(cart,input.lines,intentId)
+  }
   if(action==="updateQuantity") {
     const cart=await getCart();if(!cart)throw new CommerceError("Cart is unavailable",404)
     const items=array(cart.items), index=Number(input.index), line=input.lineId?items.find(i=>i.id===input.lineId):items[index];if(!line)throw new CommerceError("Cart line is unavailable",404)
