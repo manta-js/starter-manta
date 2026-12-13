@@ -2,6 +2,8 @@
 import { variantQuantityState } from "@/lib/commerce"
 
 import Link from "next/link"
+import {useSearchParams} from "next/navigation"
+import {DraftPlacementPanel} from "./draft-placement"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ArrowUpRight, MapPin, Pencil } from "lucide-react"
 import { invitationActionAllowed } from "@/lib/commerce"
@@ -760,8 +762,9 @@ export function ReorderPage() {
   )
 }
 export function CommercialPage({ kind }: { kind: "quote" | "proposal" }) {
-  const demo = useDemo()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const demo = useDemo(),params=useSearchParams(),offerId=params.get("offer")
+  const [selectedId, setSelectedId] = useState<string | null>(offerId)
+  useEffect(()=>{const frame=window.requestAnimationFrame(()=>setSelectedId(offerId));return()=>window.cancelAnimationFrame(frame)},[offerId])
   const selected = demo.commercial.find(
     (r) => r.id === selectedId && r.company === demo.company?.id
   )
@@ -969,6 +972,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
               {notice && <p role="status">{notice}</p>}
               {error && <Notice title="Response not confirmed">{error}</Notice>}
               <Button variant="outline" disabled={demo.busy} onClick={() => {void demo.refreshCommercial().then(() => setConversationVersion(value => value + 1)).catch(failure => setError(failure instanceof Error ? failure.message : "Refresh failed"))}}>Refresh conversation</Button>
+              {record.status === "Accepted"&&!record.orderId&&record.acceptance&&<DraftPlacementPanel key={record.acceptance.id} record={record}/>}
               {record.status === "In review" ? (
                 <Notice>
                   {record.negotiationStatus === "changes_requested" ? "Your requested changes are awaiting a revised offer from the merchant. You can continue the conversation. A new change request becomes available when the merchant publishes revised terms." : "Your request is being reviewed. Your proposed terms will appear here. New requests can be disabled while this previous quote remains available."}
@@ -1018,8 +1022,8 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                   <Button variant="outline" onClick={onClose}>
                     Close
                   </Button>
-                  <Button
-                    disabled={demo.busy || !record.orderId}
+                  {record.orderId&&<Button
+                    disabled={demo.busy}
                     onClick={() => {
                       demo.prepareOffer(record)
                       onClose()
@@ -1027,7 +1031,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                   >
                     View order
                     <ArrowRight />
-                  </Button>
+                  </Button>}
                 </>
               ) : (
                 <Button variant="outline" onClick={onClose}>
