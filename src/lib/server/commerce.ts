@@ -1,4 +1,4 @@
-import {approvalRequest,readCartApproval} from "./approval-protocol"
+import {approvalRequest,readCartApproval,readDraftApproval} from "./approval-protocol"
 import {listRequest} from "./lists-protocol"
 import { workspaceRole } from "./company-protocol"
 import type {ExtensionState,BankView,CreditView,PurchaseView} from "../extensions"
@@ -39,7 +39,7 @@ const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(va
 const cartFields = "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;commercialFingerprint?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -216,7 +216,9 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(!business||!customer||!capabilities?.approvals?.read)throw new CommerceError("Company approvals are unavailable",customer?403:401)
     const operation=text(input.operation)
     if(operation==="request"||operation==="cart")throw new CommerceError("Use the current reviewed cart")
-    return {result:{payload:await approvalApi(operation,object(input.values))}}
+    const values=object(input.values),payload=await approvalApi(operation,values)
+    if(operation==="draft")return{result:{payload:readDraftApproval(payload,{draftOrderId:identifier(values.draftOrderId),revision:Number(values.revision),propositionId:identifier(values.propositionId),acceptanceId:identifier(values.acceptanceId)})}}
+    return {result:{payload}}
   }
   const listsApi=async(operation:string,values:Entity={})=>{let request;try{request=listRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check list request")};return fetchMedusa(request.path,request.method,request.body,request.query)}
   if(action==="lists") {
@@ -448,6 +450,24 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if (!Number.isSafeInteger(input.revision) || input.revision !== record.revision) throw new CommerceError("This offer has changed. Refresh and review the current revision before sending again.",409)
     await companyApi(scope,action,{negotiationId:record.id,revision:input.revision,message:input.message})
     result = {recordId:record.id}
+  }
+  if(action==="placeOffer") {
+    if(!business)throw new CommerceError("Select a company workspace",403)
+    const record=object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition)
+    if(!Number.isSafeInteger(input.revision)||input.revision!==record.revision)throw new CommerceError("This offer has changed. Refresh and review it before placing an order.",409)
+    // Legacy Company Payment Options has a separate provider UI contract. This
+    // starter never guesses a payment choice or submits provider data for it.
+    if(Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("Open this offer in your configured Company payment flow to place it.",409)
+    const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision})
+    const proposition=object(response.proposition),placed=object(response.order),draftId=identifier(record.draft_order_id||object(record.draft_order).id)
+    if(placed.id){
+      if(placed.id!==draftId||proposition.id!==record.id||proposition.status!=="confirmed"||proposition.order_id!==placed.id)throw new CommerceError("Order placement could not be verified. Refresh before trying again.",502)
+      result={orderId:placed.id}
+    }else{
+      const placement=object(response.placement)
+      if(response.order!==null||!["requires_action","pending","reconciliation_required"].includes(text(placement.state))||typeof placement.resume_available!=="boolean"||typeof placement.requires_action!=="boolean")throw new CommerceError("Order placement could not be confirmed. Refresh before trying again.",502)
+      result={pending:true,placement:{state:placement.state,resumeAvailable:placement.resume_available,requiresAction:placement.requires_action}}
+    }
   }
   if(action==="updateRecord") {
     if(!business)throw new CommerceError("Select a company workspace",403)

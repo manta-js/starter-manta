@@ -10,7 +10,7 @@ import { invitationLoginDestination } from "./auth-navigation"
 import type { Address, AccountState, CartLine, CommercialRecord, CommercialMessagePage } from "./data"
 import type { PublicConfig as PublicCommerceConfig, Snapshot } from "./connected-contract"
 
-type Reply = { snapshot: Snapshot; result?: { document?:CompanyDocument; documentPage?:CompanyDocumentPage; messages?: CommercialMessagePage["messages"]; count?: number; offset?: number; limit?: number; orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
+type Reply = { snapshot: Snapshot; result?: { document?:CompanyDocument; documentPage?:CompanyDocumentPage; messages?: CommercialMessagePage["messages"]; count?: number; offset?: number; limit?: number; orderId?: string; pending?: boolean; placement?:{state:"requires_action"|"pending"|"reconciliation_required";resumeAvailable:boolean;requiresAction:boolean}; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
 type Registration = { firstName: string; lastName: string; email: string; password: string; company?: string; taxId?: string; address?: string; postal?: string; city?: string; country?:string; phone?:string }
 type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string; providerId?:string }
 
@@ -322,6 +322,12 @@ function useDemoValue(config: PublicCommerceConfig) {
       return body.result.payload as Record<string,unknown>
     },
     requestApproval:async()=>{await mutate("requestApproval");toast.success("Approval request recorded.")},
+    placeOffer:async(id:string,revision:number)=>{
+      const requestedScope=scopeRef.current,reply=await mutate("placeOffer",{id,revision})
+      if(scopeRef.current!==requestedScope)throw new Error("Your workspace changed. Open the purchase in the current Company.")
+      if(reply.result?.orderId)go(href(`/orders/${encodeURIComponent(reply.result.orderId)}`))
+      return reply.result
+    },
     cartId:current?.cart.id,
     cartLocked,
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
