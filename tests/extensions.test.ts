@@ -157,10 +157,20 @@ test('zero-due credit checkout does not require or fabricate a payment method',a
  assert.throws(()=>paymentChoice('pp_bank-transfer_bank',80,[]))
  assert.equal(paymentChoice('pp_bank-transfer_bank',80,[{id:'pp_bank-transfer_bank',label:'Bank transfer',kind:'bank'}])?.kind,'bank')
 })
-test('product minimum aggregates variants already in the cart before evaluating one added unit',async()=>{
- const {productQuantityState}=await import('../src/lib/commerce.ts')
+test('variant lots keep sibling variants independent and evaluate the final quantity',async()=>{
+ const {variantQuantityState}=await import('../src/lib/commerce.ts')
  const lines=[{productId:'product_a',variantId:'variant_a',size:'A',quantity:2},{productId:'product_a',variantId:'variant_b',size:'B',quantity:3}]
- assert.deepEqual(productQuantityState('product_a',6,lines,1),{minimum:6,already:5,initialQuantity:1,canAdd:true})
- assert.equal(productQuantityState('product_a',6,[],5).canAdd,false)
- assert.equal(productQuantityState('product_a',undefined,[],1).canAdd,true)
+ assert.deepEqual(variantQuantityState('variant_a',6,lines,4),{multiple:6,already:2,initialQuantity:4,canAdd:true})
+ assert.equal(variantQuantityState('variant_a',6,lines,1).canAdd,false)
+ assert.equal(variantQuantityState('variant_b',6,lines,3).canAdd,true)
+ assert.equal(variantQuantityState('variant_c',2,lines,2).already,0)
+ assert.equal(variantQuantityState('variant_a',32,[],64).canAdd,true)
+ assert.equal(variantQuantityState('variant_a',32,[],33).canAdd,false)
+ assert.equal(variantQuantityState('variant_a',undefined,[],1).canAdd,true)
+ assert.throws(()=>variantQuantityState('variant_a',0,[],1))
+})
+test('variant lot batch requests preserve Company scope and accept only bounded native IDs',()=>{
+ assert.deepEqual(extensionRequest('company_a','productRules',{variantIds:['variant_a','variant_b']}),{path:'/store/b2b/companies/company_a/purchase-rules',method:'GET',query:{variant_ids:['variant_a','variant_b']}})
+ assert.throws(()=>extensionRequest('personal','productRules',{variantIds:['variant_a']}))
+ for(const ids of [[],['variant_a','variant_a'],['../another'],Array.from({length:101},(_,i)=>'variant_'+i)]) assert.throws(()=>extensionRequest('company_a','productRules',{variantIds:ids}))
 })
