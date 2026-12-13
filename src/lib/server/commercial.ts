@@ -10,6 +10,9 @@ export type Capabilities = {
   purchaseRules?: Feature & {enabled?:boolean}
   companyCredit?: Feature & {enabled?:boolean}
   bankTransfer?: Feature & {enabled?:boolean;available?:boolean}
+  lists?: Feature & {enabled?:boolean}
+  approvals?: Feature & {enabled?:boolean}
+  extensions?: Record<string,Feature & {enabled?:boolean}>
   quotation: Feature
   salesProposals: Feature
 }
@@ -23,7 +26,9 @@ export function readCapabilities(value: unknown): Capabilities {
     !["mixed", "b2b_only"].includes(data.mode)
   )
     throw new Error("Version de capacités incompatible")
-  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer].filter(v=>v!==undefined) as Feature[]]) {
+  if(data.extensions!==undefined&&(!data.extensions||typeof data.extensions!=="object"||Array.isArray(data.extensions)))throw new Error("Invalid extension capabilities")
+  const registered=data.extensions??{}
+  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer,data.lists,data.approvals,...Object.values(registered)].filter(v=>v!==undefined) as Feature[]]) {
     if (
       !feature ||
       [feature.installed, feature.read, feature.canInitiate].some(
@@ -35,7 +40,7 @@ export function readCapabilities(value: unknown): Capabilities {
     )
       throw new Error("Capacités commerciales incohérentes")
   }
-  return data
+  return {...data,purchaseRules:data.purchaseRules??registered["purchase-rules"],companyCredit:data.companyCredit??registered["company-credit"],lists:data.lists??registered.lists,approvals:data.approvals??registered.approvals}
 }
 export type Negotiation = {
   id: string

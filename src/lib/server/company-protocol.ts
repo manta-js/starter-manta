@@ -1,5 +1,5 @@
 /** Explicit Company routes: the client never supplies an upstream URL. */
-export type Company = { id: string; name: string; currency_code: string }
+export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"employee" }
 export type CompanyPage = { companies: Company[]; count: number }
 type Input = Record<string, unknown>
 type Request = {
@@ -32,6 +32,11 @@ function identifier(value: unknown): string {
   if (typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(value))
     throw new Error("Identifiant invalide")
   return value
+}
+export function workspaceRole(value:unknown):"admin"|"employee" {
+  if(value===undefined||value===null)return "admin"
+  if(value==="admin"||value==="employee")return value
+  throw new Error("Unknown Company role")
 }
 function quantity(value: unknown): number {
   if (!Number.isInteger(value) || Number(value) < 1 || Number(value) > 10000)
@@ -120,9 +125,13 @@ export function companyRequest(
     case "members":
     case "invitations":
       return { path: `${base}/${operation}`, method: "GET", query: page(input) }
+    case "setMemberRole":
+      if(input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
+      return {path:`${base}/buyers/${identifier(input.customerId)}/role`,method:"POST",body:{role:input.role}}
     case "inviteMember": {
+      if(input.role!==undefined&&input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
       if (typeof input.email !== "string" || input.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error("Check the invited email address")
-      return {path: `${base}/invitations`, method: "POST", body: {email: input.email.trim()}}
+      return {path: `${base}/invitations`, method: "POST", body: {email: input.email.trim(),...(input.role===undefined?{}:{role:workspaceRole(input.role)})}}
     }
     case "retryInvitation":
     case "revokeInvitation":

@@ -59,6 +59,8 @@ export type PurchaseView = {
 export type ExtensionState = {
   productRuleError?: string
   paymentPrepared?: boolean
+  lists?: ExtensionFeature
+  approvals?: ExtensionFeature
   purchaseRules?: ExtensionFeature
   companyCredit?: ExtensionFeature
   bankTransfer?: ExtensionFeature
