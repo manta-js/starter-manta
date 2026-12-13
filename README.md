@@ -152,3 +152,25 @@ Company Credit is selected explicitly in the Company workspace, with optional am
 Review order prepares the selected available payment method and binds approval to native totals, delivery, payment session and credit lines. A changed provider or credit state invalidates that approval. Bank instructions/reference and private PDF/PNG/JPEG proof (maximum5MiB) appear after preparation. Proof does not record receipt of funds. Existing Bank Orders retain their authenticated evidence and native received/remaining history after deactivation. Guest Bank checkout is not offered.
 
 All commerce operations go through explicit same-origin BFF actions with httpOnly authentication. Browsers never receive backend auth tokens or choose upstream URLs; proof data is not stored in localStorage. Backend permissions revalidate current Company/Buyer access on each operation.
+
+## Company roles, saved lists and purchase approvals
+
+The Extensions V2 candidate uses Core 1.2 and discovers optional plugins from the backend. Install and register Lists or Approvals on that backend to expose their screens; the storefront does not grant capabilities on its own. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
+
+A Buyer has a separate role in each company. Company Admins manage the team and can place orders. Employees prepare purchases, use shared lists and negotiate offers. Their ability to place an order is decided by Core and, when installed, Approvals. A role in one company does not grant access to another. Inviting a person does not create active company access before that person accepts the invitation.
+
+Saved lists support multiple personal lists in mixed commerce, shared company lists and published merchant templates. The Lists settings independently enable these uses. A template can be added directly to the current cart or copied into an independent list. Adding selected lines or the whole list resolves current prices, stock and purchase rules on the backend; the list does not reserve stock or freeze prices.
+
+Purchase quantities use the variant's multiple. A variant sold in twos can be ordered as 2, 4 or 6 units; one red variant and one blue variant do not form a lot of two. Prices and stock remain expressed per unit.
+
+Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Employee allowance zero requires approval for every order, including a free one. A different active Company Admin reviews the purchase snapshot; approving it does not place or pay an order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
+
+Commercial acceptance of an offer is separate from placing its order. Accepting records the published revision and buyer without creating or funding an order. Placing the accepted native Draft then applies the same roles and approval budget used by company carts. A changed or expired offer must be reviewed again.
+
+Configure the authenticated approval landing page **on the backend**, for example:
+
+```dotenv
+MANTA_APPROVALS_STOREFRONT_URL=https://your-storefront.example/business-approvals
+```
+
+This URL contains no credential and is not a storefront `NEXT_PUBLIC` setting. Notification submission uses the backend's configured Medusa notification provider. A recorded submission is not proof of inbox delivery. The landing page asks the recipient to sign in and checks their current company access; an email link does not grant company membership or permission to approve their own request.
