@@ -217,7 +217,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const operation=text(input.operation)
     if(operation==="request"||operation==="cart")throw new CommerceError("Use the current reviewed cart")
     const values=object(input.values),payload=await approvalApi(operation,values)
-    if(operation==="draft")return{result:{payload:readDraftApproval(payload,{draftOrderId:identifier(values.draftOrderId),revision:Number(values.revision),propositionId:identifier(values.propositionId),acceptanceId:identifier(values.acceptanceId)})}}
+    if(operation==="draft")return{result:{payload:readDraftApproval(payload,{draftOrderId:identifier(values.draftOrderId),revision:typeof values.revision==="number"?values.revision:NaN,propositionId:identifier(values.propositionId),acceptanceId:identifier(values.acceptanceId)})}}
     return {result:{payload}}
   }
   const listsApi=async(operation:string,values:Entity={})=>{let request;try{request=listRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check list request")};return fetchMedusa(request.path,request.method,request.body,request.query)}
@@ -460,6 +460,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("Open this offer in your configured Company payment flow to place it.",409)
     const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision})
     const proposition=object(response.proposition),placed=object(response.order),draftId=identifier(record.draft_order_id||object(record.draft_order).id)
+    if(proposition.id!==record.id||proposition.draft_order_id!==draftId)throw new CommerceError("The purchase response does not match this offer. Refresh before trying again.",502)
     if(placed.id){
       if(placed.id!==draftId||proposition.id!==record.id||proposition.status!=="confirmed"||proposition.order_id!==placed.id)throw new CommerceError("Order placement could not be verified. Refresh before trying again.",502)
       result={orderId:placed.id}
