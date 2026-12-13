@@ -1,3 +1,4 @@
+import {cartLineIntentId} from "./cart-line-intent.ts"
 type Input = Record<string, unknown>
 type Request = {path:string;method:"GET"|"POST"|"DELETE";body?:Input;query?:Record<string,string|number>}
 const id=(value:unknown)=>{if(typeof value!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(value))throw new Error("Invalid list resource identifier");return value}
@@ -30,7 +31,7 @@ export function listRequest(scope:string,operation:string,input:Input={}):Reques
     selected=input.itemIds.map(id)
     if(new Set(selected).size!==selected.length)throw new Error("Duplicate list selection")
    }
-   return write(`${list()}/cart`,"POST",{cart_id:id(input.cartId),...(selected?{item_ids:selected}:{})})
+   return write(`${list()}/cart-intents`,"POST",{intent_id:cartLineIntentId(input.intentId),cart_id:id(input.cartId),...(selected?{item_ids:selected}:{})})
   }
   default:throw new Error("Unsupported list operation")
  }

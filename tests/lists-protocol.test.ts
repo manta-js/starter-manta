@@ -16,9 +16,9 @@ test('list writes use native variant identities and positive integral quantities
 })
 test('templates copy independently or transfer an explicit selection to the current native cart',()=>{
  assert.deepEqual(request('company_a','copy',{listId:'template_a',title:'Spring'}),{path:'/store/b2b/companies/company_a/lists/template_a/copy',method:'POST',body:{title:'Spring'}})
- assert.deepEqual(request('company_a','cart',{listId:'template_a',cartId:'cart_signed',itemIds:['item_a']}),{path:'/store/b2b/companies/company_a/lists/template_a/cart',method:'POST',body:{cart_id:'cart_signed',item_ids:['item_a']}})
- assert.throws(()=>request('company_a','cart',{listId:'template_a',cartId:'cart_signed',itemIds:[]}))
- assert.throws(()=>request('company_a','cart',{listId:'template_a',cartId:'cart_signed',itemIds:['a','a']}))
+ assert.deepEqual(request('company_a','cart',{listId:'template_a',cartId:'cart_signed',itemIds:['item_a'],intentId:'139e9a1d-6908-4378-ae27-685d4aecc7fb'}),{path:'/store/b2b/companies/company_a/lists/template_a/cart-intents',method:'POST',body:{intent_id:'139e9a1d-6908-4378-ae27-685d4aecc7fb',cart_id:'cart_signed',item_ids:['item_a']}})
+ assert.throws(()=>request('company_a','cart',{listId:'template_a',cartId:'cart_signed',intentId:'139e9a1d-6908-4378-ae27-685d4aecc7fb',itemIds:[]}))
+ assert.throws(()=>request('company_a','cart',{listId:'template_a',cartId:'cart_signed',intentId:'139e9a1d-6908-4378-ae27-685d4aecc7fb',itemIds:['a','a']}))
 })
 test('unknown operations, resource paths and unbounded selections fail before network',()=>{
  assert.throws(()=>request('https://evil.test','index'))

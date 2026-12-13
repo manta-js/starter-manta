@@ -296,7 +296,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
       let status:"pending"|"completed"
       try{status=cartLineIntentStatus(response,intentId,identifier(cart.id))}
       catch{throw new CommerceError("Medusa returned an invalid cart update confirmation. Refresh before trying again.",502)}
-      if(status==="pending")throw new CommerceError("Your cart update is still being processed. Refresh before trying again.",409)
+      if(status==="pending")throw new CommerceError("Your cart update could not be confirmed. Refresh the cart before trying again.",409)
       return
     }
     if(business){if(additions.length===1)await companyApi(scope,"addLine",{cartId:cart.id,...additions[0]});else await companyApi(scope,"addLines",{cartId:cart.id,items:additions})}
@@ -313,8 +313,14 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   if(action==="listCart") {
     if(!customer||!capabilities?.lists?.read)throw new CommerceError("Saved lists are unavailable",customer?403:401)
     if(extensions.productRuleError)throw new CommerceError(extensions.productRuleError,502)
+    let intentId:string
+    try{intentId=cartLineIntentId(input.intentId)}catch{throw new CommerceError("Invalid list transfer intent",400)}
     const cart=await getCart()||await makeCart()
-    await listsApi("cart",{listId:input.listId,itemIds:input.itemIds,cartId:cart.id})
+    const confirmation=await listsApi("cart",{listId:input.listId,itemIds:input.itemIds,cartId:cart.id,intentId})
+    let status:"pending"|"completed"
+    try{status=cartLineIntentStatus(confirmation,intentId,identifier(cart.id))}
+    catch{throw new CommerceError("Medusa returned an invalid list transfer confirmation. Refresh before trying again.",502)}
+    if(status==="pending")throw new CommerceError("Your list transfer could not be confirmed. Refresh the cart before trying again.",409)
     if(session.reviews)delete session.reviews[scope];save()
     result={listTransferred:true}
   }

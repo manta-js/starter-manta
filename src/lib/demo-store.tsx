@@ -307,11 +307,15 @@ function useDemoValue(config: PublicCommerceConfig) {
       return body.result.payload as Record<string,unknown>
     },
     addListToCart:async(listId:string,itemIds?:string[])=>{
+      if(cartLocked)throw new Error("This cart is awaiting approval or payment. Open checkout to resolve it before editing.")
       const requestedScope=scopeRef.current
       if(requestedScope!=="personal"&&(recovery.pending||sessionStorage.getItem(recoveryKey(requestedScope))))throw new Error("Resolve the unconfirmed cart before adding a list.")
+      const intentId=crypto.randomUUID()
       const creating=requestedScope!=="personal"&&!current?.cart.id
       if(creating){sessionStorage.setItem(recoveryKey(requestedScope),"pending");setRecovery({pending:true,carts:[],loading:false})}
-      await mutate("listCart",{listId,...(itemIds?{itemIds}:{})})
+      if(!current?.cart.id)await mutate("ensureCart")
+      if(scopeRef.current!==requestedScope)throw new Error("Your workspace changed. Open the list in the current workspace.")
+      await mutate("listCart",{listId,intentId,...(itemIds?{itemIds}:{})})
       if(scopeRef.current===requestedScope){if(creating){sessionStorage.removeItem(recoveryKey(requestedScope));setRecovery({pending:false,carts:[],loading:false})};setCartOpen(true)}
     },
     approvalAction:async(operation:string,values:Record<string,unknown>={})=>{
