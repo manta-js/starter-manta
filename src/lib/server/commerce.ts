@@ -454,7 +454,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const record=object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition)
     if(record.status!=="published" || record.expired || record.order_id)throw new CommerceError("This offer is no longer available for acceptance",409)
     if(!Number.isSafeInteger(input.revision) || input.revision!==record.revision)throw new CommerceError("This offer has changed. Refresh and review it before deciding.",409)
-    const accept=["accepted","Accepted"].includes(text(input.status));if(accept&&Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("This offer requires a payment option. Ask the merchant to provide a supported offer.",409)
+    const accept=["accepted","Accepted"].includes(text(input.status))
     if(!accept&&!["declined","Declined"].includes(text(input.status)))throw new CommerceError("Unsupported commercial action")
     const response=await companyApi(scope,accept?"acceptNegotiation":"rejectNegotiation",{negotiationId:record.id,revision:record.revision,message:input.message});const proposition=object(response.proposition);result={recordId:record.id,orderId:proposition.order_id||object(response.order).id}
   }
