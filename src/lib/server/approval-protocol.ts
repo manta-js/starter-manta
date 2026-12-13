@@ -17,6 +17,11 @@ export function approvalRequest(scope:string,operation:string,input:Input={}):Re
   case "detail":return{path:`${base}/approvals/${id(input.approvalId)}`,method:"GET"}
   case "cart":return{path:`${base}/carts/${id(input.cartId)}/approval`,method:"GET"}
   case "request":return{path:`${base}/approvals`,method:"POST",body:{cart_id:id(input.cartId)}}
+  case "draft":return{path:`${base}/draft-orders/${id(input.draftOrderId)}/approval`,method:"GET"}
+  case "requestDraft":{
+   if(!Number.isSafeInteger(input.revision)||Number(input.revision)<0)throw new Error("Review the current offer revision")
+   return{path:`${base}/approvals`,method:"POST",body:{resource_reference:{type:"draft_order",id:id(input.draftOrderId)},expected_revision:input.revision}}
+  }
   case "decide":{
    if(!["approved","rejected","invalidated"].includes(String(input.status)))throw new Error("Choose a valid approval decision")
    return{path:`${base}/approvals/${id(input.approvalId)}`,method:"POST",body:{status:input.status}}

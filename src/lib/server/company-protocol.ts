@@ -87,8 +87,9 @@ export function companyRequest(
       }
     }
     case "acceptNegotiation":
+    case "placeNegotiation":
       return {
-        path: `${negotiation()}/confirm`,
+        path: `${negotiation()}/${operation === "acceptNegotiation" ? "accept" : "confirm"}`,
         method: "POST",
         body: { revision: revision(input.revision) },
       }
