@@ -62,6 +62,7 @@ export type CommercialRecord = {
   draftOrderId?: string
   acceptance?: { id: string; revision: number; acceptedAt: string }
   placementActions?: string[]
+  placement?: {state:string;resumeAvailable:boolean;finalizationAvailable:boolean;orderId?:string}
   messages?: { id: string; text: string; author_type: string; created_at?: string }[]
   history?: { action: string; revision?: number; created_at?: string; message?: string }[]
   conversationActions?: string[]

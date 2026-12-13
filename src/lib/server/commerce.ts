@@ -461,7 +461,8 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(!Number.isSafeInteger(input.revision)||input.revision!==record.revision)throw new CommerceError("This offer has changed. Refresh and review it before placing an order.",409)
     // Legacy Company Payment Options has a separate provider UI contract. This
     // starter never guesses a payment choice or submits provider data for it.
-    if(Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("Open this offer in your configured Company payment flow to place it.",409)
+    const nativePlacement=object(record.placement),finalizing=nativePlacement.finalization_available===true&&nativePlacement.resume_available===true
+    if(!finalizing&&Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("Open this offer in your configured Company payment flow to place it.",409)
     const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision})
     const proposition=object(response.proposition),placed=object(response.order),draftId=identifier(record.draft_order_id||object(record.draft_order).id)
     if(proposition.id!==record.id||proposition.draft_order_id!==draftId)throw new CommerceError("The purchase response does not match this offer. Refresh before trying again.",502)
