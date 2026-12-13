@@ -1,4 +1,5 @@
 import {cartLineIntentId,cartLineIntentRequest,cartLineIntentStatus} from "./cart-line-intent"
+import { applyVariantQuantityRules } from "./variant-quantity-rules"
 import {approvalRequest,readCartApproval,readDraftApproval} from "./approval-protocol"
 import {listRequest} from "./lists-protocol"
 import {purchaseIsLocked} from "../approvals"
@@ -255,6 +256,10 @@ export async function commerce(action:string, requestedScope:string, input:Entit
       const hydrated=business ? await companyApi(scope,"catalog",filter) : await fetchMedusa("/store/products","GET",undefined,{region_id:config.region,sales_channel_id:config.channel,id:found.ids,limit:found.ids.length,fields:searchProductFields})
       products.push(...array(hydrated.products).map(mapProduct))
     }
+    if (business && capabilities?.purchaseRules?.read) {
+      try { await applyVariantQuantityRules(products, variantIds => extensionApi("productRules", {variantIds})) }
+      catch (error) { throw new CommerceError(error instanceof Error ? error.message : "Variant lots are unavailable", 502) }
+    }
     return {result:{search:{products:rankedProducts(found.ids,products),count:found.count,nextOffset:nextSearchOffset(indexed,query.offset,query.limit,business),...query}}}
   }
   const products:Snapshot["products"]=[]
@@ -265,21 +270,8 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     }
   }
   if(business&&capabilities?.purchaseRules?.read){
-    const variants=products.flatMap(product=>(product.variants??[]).map(variant=>({product,variant})))
     try {
-      const resolved=new Map<string,number>()
-      for(let offset=0;offset<variants.length;offset+=100){
-        const batch=variants.slice(offset,offset+100),requested=new Map(batch.map(item=>[item.variant.id,item.product.id]))
-        const response=await extensionApi("productRules",{variantIds:[...requested.keys()]})
-        const rules=array(response.variants)
-        if(rules.length!==requested.size)throw new CommerceError("Incomplete variant quantity rules",502)
-        for(const rule of rules){
-          const variantId=text(rule.variant_id),multiple=Number(rule.quantity_multiple)
-          if(!requested.has(variantId)||requested.get(variantId)!==rule.product_id||resolved.has(variantId)||!Number.isSafeInteger(multiple)||multiple<1)throw new CommerceError("Invalid variant quantity rules",502)
-          resolved.set(variantId,multiple)
-        }
-      }
-      for(const {variant} of variants)variant.quantityMultiple=resolved.get(variant.id)!
+      await applyVariantQuantityRules(products, variantIds => extensionApi("productRules", {variantIds}))
     } catch(error){
       extensions.productRuleError=error instanceof Error?error.message:"Variant lots are unavailable"
       if(["add","updateQuantity","checkout","requestQuote"].includes(action))throw new CommerceError(extensions.productRuleError,502)
