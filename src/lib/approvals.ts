@@ -4,3 +4,8 @@ export type ApprovalRequest={id:string;company_id:string;buyer_id:string;custome
 export type ApprovalPolicy={id:string;company_id:string;buyer_id:string;currency_code:string;limit:string;version:number;created_at?:string;updated_at?:string}
 export type CartApprovalStatus={role:"admin"|"employee";buyer_id:string;can_place:boolean;approval_required:boolean;currency_code:string;amount:string;period:string;limit:string|null;committed:string;reserved:string;remaining:string|null;request?:Partial<ApprovalRequest>&Pick<ApprovalRequest,"id"|"status"|"buyer_id">|null;blocked_reason?:string}
 export type DraftApprovalStatus=CartApprovalStatus&{cart_id:null;resource_reference:{type:"draft_order";id:string};resource_revision:number;proposition_id:string;acceptance_id:string}
+
+/** A historical decision is not a live edit lock; fundable native payment still is. */
+export function purchaseIsLocked(input:{paymentPrepared?:boolean;request?:{status?:string}|null}):boolean{
+ return input.paymentPrepared===true||input.request?.status==="pending"||input.request?.status==="approved"
+}

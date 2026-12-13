@@ -1,4 +1,5 @@
 "use client"
+import {purchaseIsLocked} from "./approvals"
 import type {BankView} from "./extensions"
 import type {CompanyDocument,CompanyDocumentPage} from "./company-documents"
 
@@ -57,7 +58,7 @@ function useDemoValue(config: PublicCommerceConfig) {
   const company = current?.companies.find((item) => item.id === scope)
   const signedIn = !!current?.customer
   const business = !!company && signedIn && mode !== "b2c"
-  const cartLocked=!!current?.extensions?.paymentPrepared||!!current?.extensions?.approvalCart?.request
+  const cartLocked=purchaseIsLocked({paymentPrepared:current?.extensions?.paymentPrepared,request:current?.extensions?.approvalCart?.request})
 
   const refresh = useCallback(async () => {
     const requestedScope = scopeRef.current
