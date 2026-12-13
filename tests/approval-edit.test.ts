@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as approval from '../src/lib/approvals.ts';
+test('pending and approved requests lock purchase edits',()=>{for(const status of ['pending','approved'])assert.equal(approval.purchaseIsLocked({request:{status}}),true);});
+test('rejected or explicitly invalidated approval permits a new purchase review',()=>{for(const status of ['rejected','invalidated'])assert.equal(approval.purchaseIsLocked({request:{status}}),false);assert.equal(approval.purchaseIsLocked({request:null}),false);});
+test('an unresolved native payment remains locked even after a terminal request status',()=>{for(const status of ['pending','approved','rejected','invalidated'])assert.equal(approval.purchaseIsLocked({paymentPrepared:true,request:{status}}),true);assert.equal(approval.purchaseIsLocked({paymentPrepared:true}),true);});
