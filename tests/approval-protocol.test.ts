@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as approval from '../src/lib/server/approval-protocol.ts'
+import {approvalRequest} from '../src/lib/server/approval-protocol.ts'
 import * as navigation from '../src/lib/auth-navigation.ts'
-type Req={path:string;method:string;body?:Record<string,unknown>;query?:Record<string,string|number>}
-const request=(scope:string,operation:string,input:Record<string,unknown>={})=>(approval as unknown as {approvalRequest:(scope:string,operation:string,input:Record<string,unknown>)=>Req}).approvalRequest(scope,operation,input)
+const request=(scope:string,operation:string,input:Record<string,unknown>={})=>approvalRequest(scope,operation,input)
 test('approval requests remain Company-scoped and paginated on the server',()=>{
  assert.deepEqual(request('company_a','index',{offset:20,status:'pending'}),{path:'/store/b2b/companies/company_a/approvals',method:'GET',query:{limit:20,offset:20,status:'pending'}})
  assert.throws(()=>request('personal','index'))
@@ -24,7 +23,7 @@ test('monthly limits preserve exact decimal strings and reject nondecimal or uns
  assert.throws(()=>request('company_a','anything'))
 })
 test('approval email landing returns only to a currently authorized Company',()=>{
- const destination=(navigation as unknown as {approvalLandingDestination:(query:string,companyIds:string[])=>string|null}).approvalLandingDestination
+ const destination=navigation.approvalLandingDestination
  assert.equal(destination('?company_id=company_a&approval_id=approval_a',['company_a']),'/business/company_a/approvals?approval_id=approval_a')
  assert.equal(destination('?company_id=company_a&approval_id=approval_a',['company_b']),null)
  assert.equal(destination('?company_id=company_a&approval_id=../private',['company_a']),null)
