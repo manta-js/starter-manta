@@ -21,7 +21,8 @@ export function DraftPlacementPanel({record}:{record:CommercialRecord}){
   let canceled=false
   const frame=window.requestAnimationFrame(()=>{
    setStatus(null);setError("");setLoading(enabled&&!finalizing)
-   if(finalizing||!enabled||!draftOrderId||!acceptanceId||!revision)return
+   if(finalizing){setPlacement(null);return}
+   if(!enabled||!draftOrderId||!acceptanceId||!revision)return
    void api.current("draft",{draftOrderId,revision,propositionId:record.id,acceptanceId}).then(value=>{if(!canceled)setStatus(value as DraftApprovalStatus)}).catch(failure=>{if(!canceled)setError(message(failure))}).finally(()=>{if(!canceled)setLoading(false)})
   })
   return()=>{canceled=true;window.cancelAnimationFrame(frame)}
