@@ -1,3 +1,4 @@
+import {approvalRequest,readCartApproval} from "./approval-protocol"
 import {listRequest} from "./lists-protocol"
 import { workspaceRole } from "./company-protocol"
 import type {ExtensionState,BankView,CreditView,PurchaseView} from "../extensions"
@@ -10,7 +11,7 @@ import { customerRegistrationRequest } from "./customer-registration"
 import { effectiveCommerceMode, invitationActionAllowed } from "../commerce"
 import type { Snapshot } from "../connected-contract"
 import { completedGuestCartId } from "./guest-order-recovery"
-import { checkoutFingerprint } from "./checkout-review"
+import { checkoutFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview } from "./checkout-review"
 import { getConfig } from "./config"
 import { companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields } from "./product-search"
 import { companyRequest, listCompanyPages, listCompanyResourcePages } from "./company-protocol"
@@ -22,9 +23,9 @@ const identifier = (value:unknown) => { if(typeof value!=="string" || !/^[a-zA-Z
 const field = (value:unknown, label:string, max=200) => { const result=text(value).trim(); if(!result || result.length>max) throw new CommerceError(`Check ${label}`); return result }
 const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(value)<1||Number(value)>10000) throw new CommerceError("Quantity must be between 1 and 10,000"); return Number(value) }
 const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
-type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string}> }
+type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;paymentReady?:boolean}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -148,19 +149,19 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   let companies:Snapshot["companies"]=[], quotation=false,quoteRequests=false,salesProposals=false
   if(mode!=="b2c") {
     quotation=capabilities!.quotation.read;quoteRequests=capabilities!.quotation.canInitiate;salesProposals=capabilities!.salesProposals.read
-    if(customer) companies=(await listCompanyPages(async(offset,limit)=> {const result=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(result.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(result.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,initials:c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase()}))
+    if(customer) companies=(await listCompanyPages(async(offset,limit)=> {const result=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(result.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(result.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase()}))
   }
   if(admissionPayload) {
     const admission=await fetchMedusa("/store/b2b/admission-requests","POST",admissionPayload), status=object(admission.admission_request).status
     if(status!=="pending"&&!(status==="approved"&&object(admission.company).id))throw new CommerceError("Business admission could not be confirmed",502)
     result={pending:status==="pending",companyId:object(admission.company).id}
-    if(customer&&status==="approved")companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,initials:c.name.slice(0,2).toUpperCase()}))
+    if(customer&&status==="approved")companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.slice(0,2).toUpperCase()}))
   }
   if(action==="acceptInvitation") {
     if(!customer)throw new CommerceError("Sign in before accepting an invitation",401)
     if(typeof input.token!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(input.token))throw new CommerceError("Invalid invitation token")
     const accepted=await fetchMedusa("/store/b2b/invitations/accept","POST",{token:input.token})
-    companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,initials:c.name.slice(0,2).toUpperCase()}))
+    companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role)})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.slice(0,2).toUpperCase()}))
     result={companyId:text(object(accepted.company).id)||text(object(accepted.invitation).company_id)||text(accepted.company_id)}
   }
   const business=scope!=="personal"
@@ -184,6 +185,13 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   const extensions:ExtensionState={lists:capabilities?.lists,approvals:capabilities?.approvals,purchaseRules:capabilities?.purchaseRules,companyCredit:capabilities?.companyCredit,bankTransfer:bankFeature,paymentMethods:availableMethods}
   const shopping=business || mode!=="b2b"
   if(!shopping && !["snapshot","login","logout","register","acceptInvitation","updateAddress","updateProfile"].includes(action)) throw new CommerceError("Use an authorised company workspace to shop",403)
+  const approvalApi=async(operation:string,values:Entity={})=>{let request;try{request=approvalRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check approval request")};return fetchMedusa(request.path,request.method,request.body,request.query)}
+  if(action==="approval") {
+    if(!business||!customer||!capabilities?.approvals?.read)throw new CommerceError("Company approvals are unavailable",customer?403:401)
+    const operation=text(input.operation)
+    if(operation==="request"||operation==="cart")throw new CommerceError("Use the current reviewed cart")
+    return {result:{payload:await approvalApi(operation,object(input.values))}}
+  }
   const listsApi=async(operation:string,values:Entity={})=>{let request;try{request=listRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check list request")};return fetchMedusa(request.path,request.method,request.body,request.query)}
   if(action==="lists") {
     if(!customer||!capabilities?.lists?.read)throw new CommerceError("Saved lists are unavailable",customer?403:401)
@@ -255,6 +263,14 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(business){if(additions.length===1)await companyApi(scope,"addLine",{cartId:cart.id,...additions[0]});else await companyApi(scope,"addLines",{cartId:cart.id,items:additions})}
     else for(const line of additions)await fetchMedusa(`/store/carts/${identifier(cart.id)}/line-items`,"POST",line)
   }
+  if(action==="requestApproval") {
+    if(!business||!customer||!capabilities?.approvals?.canInitiate)throw new CommerceError("New approval requests are unavailable",403)
+    const cart=await getCart(),review=session.reviews?.[scope]
+    if(!cart||!review?.deliveryFingerprint||review.fingerprint!==checkoutFingerprint(cart))throw new CommerceError("Review the current delivery and totals before requesting approval",409)
+    const response=await approvalApi("request",{cartId:cart.id}),approval=object(response.approval)
+    if(approval.status!=="pending")throw new CommerceError("This candidate already has a decision. Refresh its approval before trying again.",409)
+    result={approval}
+  }
   if(action==="listCart") {
     if(!customer||!capabilities?.lists?.read)throw new CommerceError("Saved lists are unavailable",customer?403:401)
     if(extensions.productRuleError)throw new CommerceError(extensions.productRuleError,502)
@@ -322,25 +338,33 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   }
   if(action==="prepareCheckout") {
     const cart=await getCart();if(!cart||!array(cart.items).length)throw new CommerceError("Your cart is empty")
-    const shipping=await prepareCart(cart,input)
+    const prior=session.reviews?.[scope],reuse=canReuseCheckoutReview(prior,cart,input)
+    // Approval locks the reviewed Cart. A matching signed review resumes without
+    // rewriting delivery or taxes; any changed input requires a new native review.
+    const shipping=reuse&&prior?{options:prior.shippingOptions,selected:prior.selectedShippingOptionId}:await prepareCart(cart,input)
     let reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
-    let providerId:string|undefined
-    if(Number(reviewed.total)>0){
+    let canPreparePayment=!(business&&companies.find(company=>company.id===scope)?.role==="employee"&&!capabilities?.approvals?.read)
+    if(business&&capabilities?.approvals?.read)canPreparePayment=readCartApproval(await approvalApi("cart",{cartId:reviewed.id})).can_place
+    let providerId=input.providerId?identifier(input.providerId):undefined
+    if(Number(reviewed.total)>0&&canPreparePayment){
       providerId=identifier(input.providerId)
       const currentMethods=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer)
       let method;try{method=paymentChoice(providerId,reviewed.total,currentMethods)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Choose payment",409)}
       if(!method)throw new CommerceError("Review the current remaining payment amount",409)
-      if(method.kind==="bank")await extensionApi("bankSession",{cartId:reviewed.id,providerId})
-      else if(business)await companyApi(scope,"payment",{cartId:reviewed.id,provider_id:providerId})
-      else{const existing=object(reviewed.payment_collection);const collection=existing.id?existing:object((await fetchMedusa("/store/payment-collections","POST",{cart_id:reviewed.id})).payment_collection);await fetchMedusa(`/store/payment-collections/${identifier(collection.id)}/payment-sessions`,"POST",{provider_id:providerId})}
+      if(!(reuse&&prior?.paymentReady===true&&prior.providerId===providerId)){
+        if(method.kind==="bank")await extensionApi("bankSession",{cartId:reviewed.id,providerId})
+        else if(business)await companyApi(scope,"payment",{cartId:reviewed.id,provider_id:providerId})
+        else{const existing=object(reviewed.payment_collection);const collection=existing.id?existing:object((await fetchMedusa("/store/payment-collections","POST",{cart_id:reviewed.id})).payment_collection);await fetchMedusa(`/store/payment-collections/${identifier(collection.id)}/payment-sessions`,"POST",{provider_id:providerId})}
+      }
       reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
     }
-    session.reviews??={};session.reviews[scope]={token:randomUUID(),fingerprint:checkoutFingerprint(reviewed),shippingOptions:shipping.options,selectedShippingOptionId:shipping.selected,providerId};save()
+    session.reviews??={};session.reviews[scope]={token:randomUUID(),fingerprint:checkoutFingerprint(reviewed),deliveryFingerprint:checkoutDeliveryFingerprint(input,shipping.selected),paymentReady:canPreparePayment,shippingOptions:shipping.options,selectedShippingOptionId:shipping.selected,providerId};save()
   }
   if(action==="checkout") {
     const cart=await getCart();if(!cart||!array(cart.items).length)throw new CommerceError("Your cart is empty or already completed. Refresh your orders before trying again.",409)
     const review=session.reviews?.[scope]
     if(!review||input.reviewToken!==review.token||checkoutFingerprint(cart)!==review.fingerprint)throw new CommerceError("Your cart has changed. Review delivery and totals before placing your order.",409)
+    if(review.paymentReady!==true)throw new CommerceError("Obtain any required approval, then review this order again to prepare payment.",409)
     if((review.providerId??"")!==(input.providerId??""))throw new CommerceError("Payment method changed. Review your order again.",409)
     if(review.providerId&&!paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer).some(p=>p.id===review.providerId))throw new CommerceError("The selected payment method is no longer available",409)
     const payable=await getCart();if(!payable||checkoutFingerprint(payable)!==review.fingerprint)throw new CommerceError("Your cart changed while preparing payment. Review totals again.",409)
@@ -422,12 +446,18 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(business&&(quotation||salesProposals)) {const records=await listCompanyResourcePages(async(offset,limit)=>{const response=await companyApi(scope,"negotiations",{offset,limit});return {rows:array(response.propositions),count:Number(response.count)}});commercialRecords.push(...records.map(r=>mapNegotiation(r,scope,products)))}
   }
   if(business&&capabilities?.companyCredit?.read){const accounts=await extensionApi("creditAccounts");if(!Array.isArray(accounts.company_credit_accounts))throw new CommerceError("Company credit accounts are unavailable",502);extensions.credit={historyAvailable:accounts.history_available===true,enabled:accounts.enabled===undefined?capabilities.companyCredit.canInitiate:accounts.enabled===true,accounts:array(accounts.company_credit_accounts) as CreditView["accounts"],...(cart?{cart:object(await extensionApi("creditCart",{cartId:cart.id})).company_credit as CreditView["cart"]}:{})}}
+  if(cart&&business&&capabilities?.approvals?.read){
+    try{extensions.approvalCart=readCartApproval(await approvalApi("cart",{cartId:cart.id}))}
+    catch(error){extensions.approvalError=error instanceof Error?error.message:"Approval status is unavailable"}
+  }
   if(cart&&business&&capabilities?.purchaseRules?.read)extensions.purchase=await extensionApi("cartRules",{cartId:cart.id}) as PurchaseView
   if(cart&&customer&&bankFeature?.read&&array(object(cart.payment_collection).payment_sessions).some(s=>text(s.provider_id).startsWith("pp_bank-transfer_")&&!["canceled","error"].includes(text(s.status))))extensions.bank=await extensionApi("bankCart",{cartId:cart.id}) as BankView
   extensions.paymentPrepared=!!(cart&&array(object(cart.payment_collection).payment_sessions).some(session=>["pending","requires_more","authorized","captured","pending_authorization"].includes(text(session.status))))
   extensions.selectedProviderId=session.reviews?.[scope]?.providerId
   const review=session.reviews?.[scope],reviewed=!!(cart&&review&&review.fingerprint===checkoutFingerprint(cart))
-  const checkout:Snapshot["checkout"]={reviewed,...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
+  const deliveryAddress=object(cart?.shipping_address)
+  const delivery=deliveryAddress.address_1?{email:text(cart?.email),name:[text(deliveryAddress.first_name),text(deliveryAddress.last_name)].filter(Boolean).join(" "),address:text(deliveryAddress.address_1),postal:text(deliveryAddress.postal_code),city:text(deliveryAddress.city),country:text(deliveryAddress.country_code),phone:text(deliveryAddress.phone)}:undefined
+  const checkout:Snapshot["checkout"]={reviewed,paymentReady:reviewed&&review?.paymentReady===true,...(delivery?{delivery}:{}),...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
   let team:Snapshot["team"]=[],invitations:Snapshot["invitations"]=[],admissions:Snapshot["admissions"]=[]
   if(business) {
     const members=await listCompanyResourcePages(async(offset,limit)=>{const response=await companyApi(scope,"members",{offset,limit});return {rows:array(response.members),count:Number(response.count)}})

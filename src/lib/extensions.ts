@@ -1,3 +1,4 @@
+import type {CartApprovalStatus} from "./approvals"
 export type PaymentMethod = { id: string; label: string; kind: "bank" | "test" }
 export type ExtensionFeature = {
   installed: boolean
@@ -57,6 +58,8 @@ export type PurchaseView = {
   quantities: { product_id: string; variant_id?: string; quantity: number; quantity_multiple?: number; minimum_quantity?: number; allowed: boolean }[]
 }
 export type ExtensionState = {
+  approvalCart?: CartApprovalStatus
+  approvalError?:string
   listSettings?: {enabled:boolean;personal_enabled:boolean;company_enabled:boolean;templates_enabled:boolean}
   productRuleError?: string
   paymentPrepared?: boolean

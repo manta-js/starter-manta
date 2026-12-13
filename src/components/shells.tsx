@@ -462,6 +462,7 @@ function WorkspaceNavigation() {
     ...(demo.salesProposals ? [{ path: "/proposals", label: "Proposals", icon: Handshake }] : []),
     { path: "/settings", label: "Company account", icon: Building2 },
     { path: "/team", label: "Team", icon: Users },
+    ...(demo.extensions.approvals?.read?[{path:"/approvals",label:"Approvals",icon:FileText}]:[]),
     { path: "/addresses", label: "Addresses", icon: MapPin },
   ]
   return (
@@ -510,6 +511,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         proposals: "Proposals",
         settings: "Company account",
         team: "Team",
+        approvals: "Approvals",
         addresses: "Addresses",
         checkout: "Checkout",
       } as Record<string, string>

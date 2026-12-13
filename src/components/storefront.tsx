@@ -1,5 +1,6 @@
 "use client"
 
+import {CartApprovalPanel} from "./approvals"
 import {SaveToList} from "./lists"
 import Image from "next/image"
 import Link from "next/link"
@@ -421,6 +422,7 @@ export function ProductPage({ product }: { product: Product }) {
 export function CheckoutPage() {
   const demo = useDemo()
   const purchaseAllowed = purchaseCheckoutAllowed(demo.extensions.purchase)
+  const placementAllowed=!demo.business||(demo.extensions.approvals?.read?demo.extensions.approvalCart?.can_place===true:demo.company?.role!=="employee")
   const [payment, setPayment] = useState("")
   const [creditDecided,setCreditDecided]=useState(false)
   const creditDecisionNeeded=!!(demo.business&&demo.extensions.credit?.enabled&&demo.extensions.credit.accounts.length&&!demo.extensions.paymentPrepared)
@@ -461,6 +463,7 @@ export function CheckoutPage() {
       <div className="grid items-start gap-8 xl:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6">
           <PurchaseNotice />
+          <CartApprovalPanel reviewed={!!reviewedInput&&demo.checkout.reviewed&&purchaseAllowed}/>
           <CompanyCreditPanel key={demo.scope} />
           {creditDecisionNeeded&&<Label className="flex items-center gap-3"><input type="checkbox" checked={creditDecided} onChange={event=>setCreditDecided(event.target.checked)}/>I have completed my Company credit selection before preparing payment.</Label>}
           {methods.some(method=>method.id===selectedPayment&&method.kind==="test")&&<Notice title="Test payment">The selected native system provider records an order and does not charge a card.</Notice>}
@@ -480,12 +483,13 @@ export function CheckoutPage() {
                   e.preventDefault()
                   const form = new FormData(e.currentTarget)
                   setFormError("")
-                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
+                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.checkout.delivery?.country || demo.checkout.delivery?.country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
                   const signature = JSON.stringify(input)
                   const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")
                   try {
                     if (intent === "place") {
                       if (!purchaseAllowed) throw new Error("Meet the Company order minimum and product quantities before placing the order.")
+                      if(!placementAllowed||!demo.checkout.paymentReady)throw new Error("Obtain any required approval, then review the order again to prepare payment.")
                       if (!demo.checkout.reviewed || !demo.checkout.reviewToken || reviewedInput !== signature) throw new Error("Review your current delivery details and total before placing this order.")
                       await demo.placeOrder({ ...input, reviewToken: demo.checkout.reviewToken })
                     } else {
@@ -546,7 +550,7 @@ export function CheckoutPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="checkout-country">Country</Label>
-                  <Select value={country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setReviewedInput("") }} name="country" disabled={demo.busy}>
+                  <Select value={country || demo.checkout.delivery?.country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setReviewedInput("") }} name="country" disabled={demo.busy}>
                     <SelectTrigger id="checkout-country" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -574,7 +578,7 @@ export function CheckoutPage() {
                   Review order
                 </Button>
                 {reviewedInput && demo.checkout.reviewed && <Notice title="Review your order">Check the delivery method, tax and total shown before placing your order.</Notice>}
-                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.reviewToken || !purchaseAllowed}>
+                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.paymentReady || !demo.checkout.reviewToken || !purchaseAllowed || !placementAllowed}>
                   Place order
                   <ArrowRight />
                 </Button>

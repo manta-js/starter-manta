@@ -124,7 +124,7 @@ function useDemoValue(config: PublicCommerceConfig) {
   }
   const signOut = async () => safe(async () => {
     await mutate("logout")
-    if(pathname!=="/business-invitation")go("/login")
+    if(!["/business-invitation","/business-approvals"].includes(pathname))go("/login")
   })
   const add = async (lines: CartLine[], open = true) => safe(async () => {
     const initiatingScope=scopeRef.current
@@ -255,6 +255,17 @@ function useDemoValue(config: PublicCommerceConfig) {
       await mutate("listCart",{listId,...(itemIds?{itemIds}:{})})
       if(scopeRef.current===requestedScope){if(creating){sessionStorage.removeItem(recoveryKey(requestedScope));setRecovery({pending:false,carts:[],loading:false})};setCartOpen(true)}
     },
+    approvalAction:async(operation:string,values:Record<string,unknown>={})=>{
+      const requestedScope=scopeRef.current
+      const response=await fetch("/api/commerce",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action:"approval",scope:requestedScope,input:{operation,values}})})
+      const body=await response.json().catch(()=>null)
+      if(!response.ok)throw new Error(body?.error||"The approval operation could not be confirmed. Refresh before trying again.")
+      if(scopeRef.current!==requestedScope)throw new Error("Your workspace changed. Open the approval in the current workspace.")
+      if(!body?.result?.payload||typeof body.result.payload!=="object")throw new Error("Incomplete approval response")
+      return body.result.payload as Record<string,unknown>
+    },
+    requestApproval:async()=>{await mutate("requestApproval");toast.success("Approval request recorded.")},
+    cartId:current?.cart.id,
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
     countries:current?.countries??[],
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},

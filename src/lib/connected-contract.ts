@@ -1,6 +1,6 @@
 import type {ExtensionState} from "./extensions"
 import type { Address, CartLine, CommercialRecord, Mode, Order, Product } from "./data"
-export type Company = { id: string; name: string; initials: string; role:"admin"|"employee"; buyerId?:string }
+export type Company = { id: string; name: string; initials: string; role:"admin"|"employee"; buyerId?:string;currencyCode?:string }
 export type Customer = { id: string; firstName: string; lastName: string; email: string; phone?: string }
 export type PublicConfig = { mode: Mode }
 export type Snapshot = {
@@ -9,7 +9,7 @@ export type Snapshot = {
   guestOrderRecovery: boolean
   admissionSettings: { registrationMode: "review" | "immediate" | "invitation_only"; invitationsEnabled: boolean }
   countries: { code: string; name: string }[]
-  checkout: { reviewed: boolean; reviewToken?: string; shippingOptions: {id:string; name:string; amount?:number}[]; selectedShippingOptionId?: string }
+  checkout: { reviewed: boolean; paymentReady?:boolean; delivery?:{email:string;name:string;address:string;postal:string;city:string;country:string;phone:string}; reviewToken?: string; shippingOptions: {id:string; name:string; amount?:number}[]; selectedShippingOptionId?: string }
   recovery: { pending: boolean; carts: {id:string; date:string; itemCount:number; total:number}[]; loading: boolean }
   scope: string
   customer: Customer | null
