@@ -1,5 +1,6 @@
 import {approvalRequest,readCartApproval,readDraftApproval} from "./approval-protocol"
 import {listRequest} from "./lists-protocol"
+import {purchaseIsLocked} from "../approvals"
 import { workspaceRole } from "./company-protocol"
 import type {ExtensionState,BankView,CreditView,PurchaseView} from "../extensions"
 import {extensionRequest,paymentMethods,paymentChoice} from "./extension-protocol"
@@ -11,7 +12,7 @@ import { customerRegistrationRequest } from "./customer-registration"
 import { effectiveCommerceMode, invitationActionAllowed } from "../commerce"
 import type { Snapshot } from "../connected-contract"
 import { completedGuestCartId } from "./guest-order-recovery"
-import { checkoutFingerprint, checkoutCommercialFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview } from "./checkout-review"
+import { checkoutFingerprint, checkoutCommercialFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview, restoreFrozenCheckoutReview } from "./checkout-review"
 import { getConfig } from "./config"
 import { companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields } from "./product-search"
 import { companyRequest, listCompanyPages, listCompanyResourcePages } from "./company-protocol"
@@ -369,7 +370,10 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const prior=session.reviews?.[scope],reuse=canReuseCheckoutReview(prior,cart,input)
     // Approval locks the reviewed Cart. A matching signed review resumes without
     // rewriting delivery or taxes; any changed input requires a new native review.
-    const shipping=reuse&&prior?{options:prior.shippingOptions,selected:prior.selectedShippingOptionId}:await prepareCart(cart,input)
+    const approval=business&&capabilities?.approvals?.read?readCartApproval(await approvalApi("cart",{cartId:cart.id})):undefined
+    const paymentPrepared=array(object(cart.payment_collection).payment_sessions).some(session=>["pending","requires_more","authorized","captured","pending_authorization"].includes(text(session.status)))
+    const restored=restoreFrozenCheckoutReview(cart,input,purchaseIsLocked({paymentPrepared,request:approval?.request}))
+    const shipping=reuse&&prior?{options:prior.shippingOptions,selected:prior.selectedShippingOptionId}:restored??await prepareCart(cart,input)
     const reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
     const providerId=input.providerId?identifier(input.providerId):undefined
     if(providerId){const available=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer);if(!available.some(method=>method.id===providerId))throw new CommerceError("Choose an available payment method",409)}

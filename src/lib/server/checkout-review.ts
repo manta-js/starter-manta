@@ -25,3 +25,17 @@ export function canReuseCheckoutReview(stored:Record<string,unknown>|undefined,c
 
 /** Provider-session progress does not change delivery or the consented purchase. */
 export function checkoutCommercialFingerprint(cart:Entity):string {return checkoutFingerprint({...cart,payment_collection:undefined})}
+
+/** Recover review consent from the immutable native purchase, not from client totals. */
+export function restoreFrozenCheckoutReview(cart:Entity,input:Record<string,unknown>,frozen:boolean):{options:{id:string;name:string;amount?:number}[];selected:string}|undefined{
+ if(!frozen)return
+ const address=object(cart.shipping_address),methods=array(cart.shipping_methods)
+ if(methods.length!==1)return
+ const method=methods[0],selected=method.shipping_option_id
+ if(typeof selected!=="string"||!selected||typeof cart.email!=="string"||!cart.email.trim())return
+ for(const key of ["first_name","address_1","postal_code","city","country_code"])if(typeof address[key]!=="string"||!(address[key] as string).trim())return
+ const delivery={email:cart.email,name:[address.first_name,address.last_name].filter(value=>typeof value==="string"&&value.trim()).map(value=>(value as string).trim()).join(" "),address:address.address_1,postal:address.postal_code,city:address.city,country:address.country_code,phone:typeof address.phone==="string"?address.phone:"",shippingOptionId:selected}
+ try{if(checkoutDeliveryFingerprint(delivery)!==checkoutDeliveryFingerprint(input,selected))return}catch{return}
+ const amount=typeof method.amount==="number"&&Number.isFinite(method.amount)?method.amount:undefined
+ return{options:[{id:selected,name:typeof method.name==="string"&&method.name?method.name:"Selected delivery",...(amount===undefined?{}:{amount})}],selected}
+}
