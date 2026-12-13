@@ -1,4 +1,4 @@
-import type {CartApprovalStatus} from "../approvals"
+import type {CartApprovalStatus,DraftApprovalStatus} from "../approvals"
 type Input=Record<string,unknown>
 type Request={path:string;method:"GET"|"POST";body?:Input;query?:Record<string,string|number>}
 const id=(value:unknown)=>{if(typeof value!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(value))throw new Error("Invalid approval resource identifier");return value}
@@ -19,7 +19,7 @@ export function approvalRequest(scope:string,operation:string,input:Input={}):Re
   case "request":return{path:`${base}/approvals`,method:"POST",body:{cart_id:id(input.cartId)}}
   case "draft":return{path:`${base}/draft-orders/${id(input.draftOrderId)}/approval`,method:"GET"}
   case "requestDraft":{
-   if(!Number.isSafeInteger(input.revision)||Number(input.revision)<0)throw new Error("Review the current offer revision")
+   if(!Number.isSafeInteger(input.revision)||Number(input.revision)<1)throw new Error("Review the current offer revision")
    return{path:`${base}/approvals`,method:"POST",body:{resource_reference:{type:"draft_order",id:id(input.draftOrderId)},expected_revision:input.revision}}
   }
   case "decide":{
@@ -40,4 +40,16 @@ export function readCartApproval(value:unknown):CartApprovalStatus{
  else{money(row.limit);money(row.remaining)}
  if(row.request!==null&&row.request!==undefined){const request=row.request as Record<string,unknown>;id(request.id);id(request.buyer_id);if(!statuses.includes(String(request.status)))throw new Error("Invalid approval request")}
  return row as unknown as CartApprovalStatus
+}
+
+/** Advice is useful only for the current accepted native Draft, never a Cart alias. */
+export function readDraftApproval(value:unknown,expected:{draftOrderId:string;revision:number;propositionId:string;acceptanceId:string}):DraftApprovalStatus{
+ const status=readCartApproval(value)
+ const row=value as Record<string,unknown>
+ const reference=row.resource_reference
+ if(!reference||typeof reference!=="object"||Array.isArray(reference))throw new Error("Draft approval resource is unavailable")
+ const resource=reference as Record<string,unknown>
+ const draftOrderId=id(expected.draftOrderId),propositionId=id(expected.propositionId),acceptanceId=id(expected.acceptanceId)
+ if(!Number.isSafeInteger(expected.revision)||expected.revision<1||row.cart_id!==null||resource.type!=="draft_order"||resource.id!==draftOrderId||row.resource_revision!==expected.revision||row.proposition_id!==propositionId||row.acceptance_id!==acceptanceId)throw new Error("This offer or its approval changed. Refresh and review it again.")
+ return {...status,cart_id:null,resource_reference:{type:"draft_order",id:draftOrderId},resource_revision:expected.revision,proposition_id:propositionId,acceptance_id:acceptanceId}
 }
