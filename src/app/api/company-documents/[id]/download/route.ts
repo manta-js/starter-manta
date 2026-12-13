@@ -15,7 +15,10 @@ export async function GET(request: NextRequest, context: {params: Promise<{id:st
     if (config.mode === "b2c") return NextResponse.json({error:"Choose a Company workspace"},{status:403,headers})
     const {id} = await context.params
     let resource
-    try { resource = documentRequest(request.nextUrl.searchParams.get("company_id") ?? "personal","downloadDocument",config,{documentId:id}) }
+    try {
+      const orderId = request.nextUrl.searchParams.get("order_id")
+      resource = documentRequest(request.nextUrl.searchParams.get("company_id") ?? "personal",orderId === null ? "downloadDocument" : "downloadOrderDocument",config,{documentId:id,...(orderId === null ? {} : {orderId})})
+    }
     catch { return NextResponse.json({error:"Invalid Company document"},{status:400,headers}) }
     const upstreamHeaders = {"x-publishable-api-key":config.key,authorization:`Bearer ${token}`}
     const capabilityResponse = await fetch(new URL("/store/b2b/starter-capabilities",config.backend),{headers:upstreamHeaders,cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(30000)})

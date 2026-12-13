@@ -14,7 +14,9 @@ type Reply = { snapshot: Snapshot; result?: { document?:CompanyDocument; documen
 type Registration = { firstName: string; lastName: string; email: string; password: string; company?: string; taxId?: string; address?: string; postal?: string; city?: string; country?:string; phone?:string }
 type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string; providerId?:string }
 
-async function call(action: string, scope: string, input: unknown = {}): Promise<Reply> {
+function call(action: "orderDocuments" | "orderDocument", scope: string, input?: unknown): Promise<Pick<Reply,"result">>
+function call(action: string, scope: string, input?: unknown): Promise<Reply>
+async function call(action: string, scope: string, input: unknown = {}): Promise<Reply | Pick<Reply,"result">> {
   const viewProductId=window.location.pathname.match(/\/products\/([^/]+)$/)?.[1]
   const contextualInput=typeof input==="object"&&input!==null?{...input,...(viewProductId?{viewProductId:decodeURIComponent(viewProductId)}:{})}:input
   const response = await fetch("/api/commerce", {
@@ -26,7 +28,9 @@ async function call(action: string, scope: string, input: unknown = {}): Promise
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) throw Object.assign(new Error(body?.error || "Medusa could not complete this request. Refresh before trying again."),{status:response.status})
-  if (!body?.snapshot || typeof body.snapshot.scope !== "string") throw new Error("The commerce response was incomplete.")
+  if (action === "orderDocuments" || action === "orderDocument") {
+    if (!body?.result || typeof body.result !== "object") throw new Error("The Order document response was incomplete.")
+  } else if (!body?.snapshot || typeof body.snapshot.scope !== "string") throw new Error("The commerce response was incomplete.")
   return body as Reply
 }
 
@@ -226,6 +230,20 @@ function useDemoValue(config: PublicCommerceConfig) {
   return {
     connected: true,
     refreshCommercial: refresh,
+    readOrderDocuments: async (orderId: string, offset = 0): Promise<CompanyDocumentPage> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("orderDocuments",requestedScope,{orderId,offset})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.documentPage) throw new Error("Order documents unavailable")
+      return result.documentPage
+    },
+    readOrderDocument: async (orderId: string, documentId: string): Promise<CompanyDocument> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("orderDocument",requestedScope,{orderId,documentId})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.document) throw new Error("Order document unavailable")
+      return result.document
+    },
     readCompanyDocuments: async (offset = 0): Promise<CompanyDocumentPage> => {
       const requestedScope = scopeRef.current
       const result = (await call("documents",requestedScope,{offset})).result

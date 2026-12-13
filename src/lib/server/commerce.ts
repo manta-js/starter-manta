@@ -18,12 +18,25 @@ import { object, array, text, mapProduct, mapCart, emptyCart, mapOrder, mapAddre
 
 export class CommerceError extends Error { constructor(message:string, public status=400) { super(message) } }
 const identifier = (value:unknown) => { if(typeof value!=="string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(value)) throw new CommerceError("Invalid identifier"); return value }
+function publicDocument(value: unknown, orderId?: string) {
+  const document = object(value)
+  if (typeof document.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(document.id) || !text(document.filename) || !text(document.format) || !["queued","running","uploading","ready","failed","cancelled"].includes(text(document.status))) throw new CommerceError("Document status is unavailable",502)
+  const metadata = object(document.metadata)
+  if (orderId !== undefined && (metadata.order_id !== orderId || !text(metadata.fulfillment_id) || document.format !== "pdf" || !["active","cancelled","unavailable"].includes(text(document.source_status)))) throw new CommerceError("Order document source is unavailable",502)
+  const progress = document.progress == null ? null : object(document.progress)
+  if (progress && (typeof progress.completed !== "number" || !Number.isFinite(progress.completed) || (progress.total !== undefined && (typeof progress.total !== "number" || !Number.isFinite(progress.total))))) throw new CommerceError("Document progress is unavailable",502)
+  return {...(orderId !== undefined ? {source_status:document.source_status} : {}),id:document.id,filename:text(document.filename),format:text(document.format),status:document.status,created_at:text(document.created_at)||undefined,requested_at:text(document.requested_at)||null,progress:progress ? {completed:progress.completed,total:progress.total,phase:text(progress.phase)||undefined} : null,error_code:text(document.error_code)||null,metadata:{company_id:text(metadata.company_id)||undefined,order_id:text(metadata.order_id)||undefined,fulfillment_id:text(metadata.fulfillment_id)||undefined}}
+}
+function publicDocumentPage(response: Entity, orderId?: string) {
+  if (!Array.isArray(response.documents) || !Number.isSafeInteger(response.count) || Number(response.count) < 0 || !Number.isSafeInteger(response.offset) || Number(response.offset) < 0 || !Number.isSafeInteger(response.limit) || Number(response.limit) < 1) throw new CommerceError("Document history is unavailable",502)
+  return {documents:response.documents.map(value=>publicDocument(value,orderId)),count:response.count,offset:response.offset,limit:response.limit}
+}
 const field = (value:unknown, label:string, max=200) => { const result=text(value).trim(); if(!result || result.length>max) throw new CommerceError(`Check ${label}`); return result }
 const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(value)<1||Number(value)>10000) throw new CommerceError("Quantity must be between 1 and 10,000"); return Number(value) }
 const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -63,6 +76,18 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   }
   const capabilities=mode!=="b2c" ? readCapabilities(await fetchMedusa("/store/b2b/starter-capabilities")) : undefined
   mode=effectiveCommerceMode(mode,capabilities?.mode)
+  if (action === "orderDocuments" || action === "orderDocument") {
+    if (!token) throw new CommerceError("Sign in to read Order documents",401)
+    if (scope === "personal" || !capabilities?.documents?.installed || !capabilities.documents.read) throw new CommerceError("Company Order documents are unavailable",403)
+    const orderId = identifier(input.orderId)
+    const scoped = await companyApi(scope,"order",{orderId})
+    if (object(scoped.order).id !== orderId) throw new CommerceError("This order is not part of the current workspace",403)
+    let request
+    try { request = documentRequest(scope,action,config,input) }
+    catch (failure) { throw new CommerceError(failure instanceof Error ? failure.message : "Invalid Order document request",400) }
+    const response = await fetchMedusa(request.path,request.method,request.body,request.query)
+    return {result:action === "orderDocuments" ? {documentPage:publicDocumentPage(response,orderId)} : {document:publicDocument(response.document,orderId)}}
+  }
   let admissionSettings:Snapshot["admissionSettings"]={registrationMode:"review",invitationsEnabled:false}
   if(mode!=="b2c") { const settings=object((await fetchMedusa("/store/b2b/admission-settings")).admission_settings); if(!["review","immediate","invitation_only"].includes(text(settings.registration_mode)))throw new CommerceError("Business admission settings are unavailable",502); admissionSettings={registrationMode:settings.registration_mode as Snapshot["admissionSettings"]["registrationMode"],invitationsEnabled:settings.invitations_enabled===true} }
   const region=object((await fetchMedusa(`/store/regions/${identifier(config.region)}`)).region)
@@ -341,17 +366,8 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     try { request = documentRequest(scope,action,config,input) }
     catch (failure) { throw new CommerceError(failure instanceof Error ? failure.message : "Invalid document request",400) }
     const response = await fetchMedusa(request.path,request.method,request.body,request.query)
-    const publicDocument = (value: unknown) => {
-      const document = object(value)
-      if (typeof document.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(document.id) || !text(document.filename) || !text(document.format) || !["queued","running","uploading","ready","failed","cancelled"].includes(text(document.status))) throw new CommerceError("Document status is unavailable",502)
-      const metadata = object(document.metadata), progress = document.progress == null ? null : object(document.progress)
-      if (progress && (typeof progress.completed !== "number" || !Number.isFinite(progress.completed) || (progress.total !== undefined && (typeof progress.total !== "number" || !Number.isFinite(progress.total))))) throw new CommerceError("Document progress is unavailable",502)
-      return {id:document.id,filename:text(document.filename),format:text(document.format),status:document.status,created_at:text(document.created_at)||undefined,requested_at:text(document.requested_at)||null,progress:progress ? {completed:progress.completed,total:progress.total,phase:text(progress.phase)||undefined} : null,error_code:text(document.error_code)||null,metadata:{company_id:text(metadata.company_id)||undefined,order_id:text(metadata.order_id)||undefined,fulfillment_id:text(metadata.fulfillment_id)||undefined}}
-    }
-    if (action === "documents") {
-      if (!Array.isArray(response.documents) || !Number.isSafeInteger(response.count) || Number(response.count) < 0 || !Number.isSafeInteger(response.offset) || Number(response.offset) < 0 || !Number.isSafeInteger(response.limit) || Number(response.limit) < 1) throw new CommerceError("Document history is unavailable",502)
-      result = {documentPage:{documents:response.documents.map(publicDocument),count:response.count,offset:response.offset,limit:response.limit}}
-    } else result = {document:publicDocument(response.document)}
+    if (action === "documents") result = {documentPage:publicDocumentPage(response)}
+    else result = {document:publicDocument(response.document)}
   }
   if (action === "negotiationMessages") {
     if (!business) throw new CommerceError("Select a company workspace",403)
