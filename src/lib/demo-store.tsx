@@ -52,6 +52,7 @@ function useDemoValue(config: PublicCommerceConfig) {
   const company = current?.companies.find((item) => item.id === scope)
   const signedIn = !!current?.customer
   const business = !!company && signedIn && mode !== "b2c"
+  const cartLocked=!!current?.extensions?.paymentPrepared||!!current?.extensions?.approvalCart?.request
 
   const refresh = useCallback(async () => {
     const requestedScope = scopeRef.current
@@ -127,6 +128,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     if(!["/business-invitation","/business-approvals"].includes(pathname))go("/login")
   })
   const add = async (lines: CartLine[], open = true) => safe(async () => {
+    if(cartLocked)throw new Error("This cart is awaiting approval or payment. Open checkout to resolve it before editing.")
     const initiatingScope=scopeRef.current
     if(initiatingScope!==scope)throw new Error("Your workspace changed. Choose the product in the current workspace.")
     if(scope!=="personal"&&(recovery.pending||sessionStorage.getItem(recoveryKey(scope))))throw new Error("Resolve the unconfirmed cart before adding products.")
@@ -167,6 +169,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     catch(failure){await refresh().catch(()=>{});throw failure}
   }
   const updateQuantity = async (index: number, quantity: number) => safe(async () => {
+    if(cartLocked)throw new Error("This cart is awaiting approval or payment. Open checkout to resolve it before editing.")
     if(recovery.pending)throw new Error("Resolve the unconfirmed cart before editing it.")
     const lineId = current?.cart.lines[index]?.id
     if (!lineId) throw new Error("Refresh this cart before editing it.")
@@ -266,7 +269,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     },
     requestApproval:async()=>{await mutate("requestApproval");toast.success("Approval request recorded.")},
     cartId:current?.cart.id,
-    cartLocked:!!current?.extensions?.paymentPrepared||!!current?.extensions?.approvalCart?.request,
+    cartLocked,
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
     countries:current?.countries??[],
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},

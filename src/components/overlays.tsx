@@ -83,7 +83,7 @@ export function Overlays() {
                             min={p?.variants?.find(variant=>variant.id===line.variantId)?.quantityMultiple??1}
                             step={p?.variants?.find(variant=>variant.id===line.variantId)?.quantityMultiple??1}
                             max={10000}
-                            disabled={demo.busy || demo.recovery.pending}
+                            disabled={demo.busy || demo.recovery.pending || demo.cartLocked}
                             label={p?.name ?? line.productId}
                             onChange={(quantity) => demo.updateQuantity(index, quantity)}
                           />
@@ -96,7 +96,7 @@ export function Overlays() {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={`Remove ${p?.name ?? line.productId}`}
-                            disabled={demo.busy || demo.recovery.pending}
+                            disabled={demo.busy || demo.recovery.pending || demo.cartLocked}
                             onClick={() => demo.updateQuantity(index, 0)}
                           >
                             <Trash2 className="size-4" />

@@ -663,7 +663,7 @@ export function ReorderPage() {
         title="Ready for a restock?"
         description="Reorder your usual products. Choose the sizes and quantities you need for this company."
         action={
-          <Button type="submit" size="lg" disabled={demo.busy || demo.recovery.pending}>
+          <Button type="submit" size="lg" disabled={demo.busy || demo.recovery.pending || demo.cartLocked}>
             Add selection to cart
             <ArrowRight />
           </Button>

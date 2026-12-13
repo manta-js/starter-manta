@@ -39,7 +39,7 @@ export function CompanyCreditPanel() {
   const [amount, setAmount] = useState("")
   if (!demo.business || !credit) return null
   const cart = credit.cart
-  const locked = demo.extensions.paymentPrepared === true
+  const locked = demo.cartLocked
   const run = async (job: () => Promise<unknown>) => {
     setError("")
     try {

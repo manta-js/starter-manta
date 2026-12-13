@@ -362,7 +362,7 @@ export function ProductPage({ product }: { product: Product }) {
             <Button
               className="flex-1"
               size="lg"
-              disabled={demo.busy || demo.recovery.pending || !variant || !canAdd || !!demo.extensions.productRuleError}
+              disabled={demo.busy || demo.recovery.pending || demo.cartLocked || !variant || !canAdd || !!demo.extensions.productRuleError}
               onClick={() => { if(variant)void demo.add([{ productId: product.id, variantId:variant.id, size:variant.size, quantity }]) }}
             >
               Add to cart

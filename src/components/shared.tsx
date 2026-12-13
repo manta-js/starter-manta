@@ -262,7 +262,7 @@ export function ProductCard({ product }: { product: Product }) {
                   Quick add selects {variant?.size ?? "an unavailable variant"}. Open the product page for all variants.
                 </p>
                 <Button
-                  disabled={demo.busy || demo.recovery.pending || !variant}
+                  disabled={demo.busy || demo.recovery.pending || demo.cartLocked || !variant}
                   onClick={() => {
                     if (variant) {
                       setQuick(false)
