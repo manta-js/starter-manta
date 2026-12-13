@@ -36,14 +36,16 @@ export function ListsPage({id}:{id?:string}){
  const variants=demo.products.flatMap(product=>(product.variants??[]).map(variant=>({id:variant.id,title:`${product.name} · ${variant.size||variant.sku||variant.id}`,productId:product.id,multiple:variant.quantityMultiple??1})))
  useEffect(()=>{
   let canceled=false
-  if(!usage.enabled){setLoading(false);return}
+  if(!usage.enabled)return
+  const frame=window.requestAnimationFrame(()=>{
   setLoading(true);setError("");setList(null);setRows([]);setSelected([])
   api.current(id?"detail":type==="templates"?"templates":"index",id?{listId:id}:{offset}).then(value=>{
    if(canceled)return
    if(id){const row=value.list as SavedList;if(!row?.id||!Array.isArray(row.items))throw new Error("Incomplete list response");setList(row);setTitle(row.title);setCopyTitle(`${row.title} copy`.slice(0,200))}
    else{if(!Array.isArray(value.lists)||!Number.isSafeInteger(value.count)||Number(value.count)<0)throw new Error("Incomplete list page");setRows(value.lists as SavedList[]);setCount(Number(value.count))}
   }).catch(failure=>{if(!canceled)setError(problem(failure))}).finally(()=>{if(!canceled)setLoading(false)})
-  return()=>{canceled=true}
+  })
+  return()=>{canceled=true;window.cancelAnimationFrame(frame)}
  },[demo.scope,id,type,offset,epoch,usage.enabled])
  const act=async(operation:()=>Promise<void>)=>{if(pending)return;setPending(true);setError("");try{await operation()}catch(failure){setError(problem(failure))}finally{setPending(false)}}
  const refresh=()=>setEpoch(value=>value+1)
@@ -79,9 +81,11 @@ export function SaveToList({variantId,quantity}:{variantId:string;quantity:numbe
  useEffect(()=>{
   let canceled=false
   if(!open||!usage.owned)return
+  const frame=window.requestAnimationFrame(()=>{
   setLoading(true);setError("")
   api.current("index",{offset}).then(value=>{if(canceled)return;if(!Array.isArray(value.lists)||!Number.isSafeInteger(value.count))throw new Error("Incomplete list page");setRows(value.lists as SavedList[]);setCount(Number(value.count))}).catch(failure=>{if(!canceled)setError(problem(failure))}).finally(()=>{if(!canceled)setLoading(false)})
-  return()=>{canceled=true}
+  })
+  return()=>{canceled=true;window.cancelAnimationFrame(frame)}
  },[open,demo.scope,offset,usage.owned])
  if(!usage.owned||!variantId)return null
  return <Dialog open={open} onOpenChange={value=>{if(!pending)setOpen(value)}}><Button variant="outline" disabled={demo.busy} onClick={()=>{setOpen(true);setOffset(0);setSelected("new");setError("")}}>Save to list</Button><DialogContent><DialogHeader><DialogTitle>Save this variant</DialogTitle><DialogDescription>{quantity} units · {demo.business?demo.company?.name:"Personal account"}. Lists do not reserve stock or freeze prices.</DialogDescription></DialogHeader>
