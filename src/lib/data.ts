@@ -59,6 +59,9 @@ export type CommercialRecord = {
   orderId?: string
   paymentStatus?: string
   allowedActions?: string[]
+  draftOrderId?: string
+  acceptance?: { id: string; revision: number; acceptedAt: string }
+  placementActions?: string[]
   messages?: { id: string; text: string; author_type: string; created_at?: string }[]
   history?: { action: string; revision?: number; created_at?: string; message?: string }[]
   conversationActions?: string[]

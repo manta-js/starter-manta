@@ -215,7 +215,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     if (!record || !Number.isSafeInteger(record.revision)) throw new Error("Refresh this offer before responding.")
     await mutate("updateRecord", { id, status, revision: record.revision })
     if (requestedScope !== scopeRef.current) return
-    toast.success(status === "Accepted" ? "Agreement accepted. Your order is available." : "Offer declined.")
+    toast.success(status === "Accepted" ? "Offer accepted. Order placement is a separate step." : "Offer declined.")
   })
   const prepareOffer = async (record: CommercialRecord) => safe(async () => {
     if (record.company !== company?.id || !record.orderId) throw new Error("No confirmed order is available for this agreement.")

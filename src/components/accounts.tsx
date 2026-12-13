@@ -974,7 +974,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                   {record.negotiationStatus === "changes_requested" ? "Your requested changes are awaiting a revised offer from the merchant. You can continue the conversation. A new change request becomes available when the merchant publishes revised terms." : "Your request is being reviewed. Your proposed terms will appear here. New requests can be disabled while this previous quote remains available."}
                 </Notice>
               ) : record.status === "Accepted" ? (
-                <Notice title="Agreement confirmed">The accepted agreement has created an order. Acceptance does not mean payment has been collected.</Notice>
+                <Notice title={record.orderId ? "Order confirmed" : "Offer accepted"}>{record.orderId ? "Your order has been created. Payment collection is a separate step." : "The commercial terms have been accepted. No order has been placed yet."}</Notice>
               ) : record.status === "Declined" ? (
                 <Notice>
                   This offer has been declined.
@@ -987,7 +987,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                 <Notice>This request or offer has been cancelled.</Notice>
               ) : (
                 <Notice>
-                  {record.paymentOptions?.length ? "This offer requires a payment flow that is not available in this storefront. Contact your account team to proceed." : "Accepting confirms this agreement and creates an order. Payment collection is a separate step."}
+                  Accepting records your agreement to these terms. Order placement and any required approval are separate steps.
                 </Notice>
               )}
             </div>
@@ -1004,12 +1004,12 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                     Decline offer
                   </Button>
                   <Button
-                    disabled={demo.busy || stale || !!record.paymentOptions?.length || !record.allowedActions?.includes("accept")}
+                    disabled={demo.busy || stale || !record.allowedActions?.includes("accept")}
                     onClick={() => {
                       demo.updateRecord(record.id, "Accepted")
                     }}
                   >
-                    Accept and confirm order
+                    Accept offer
                     <ArrowRight />
                   </Button>
                 </>
