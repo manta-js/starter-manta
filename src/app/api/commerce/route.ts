@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
     const body=object(parsed)
     if(size>65536&&body.action!=="uploadBankProof")throw new CommerceError("Request is too large",413)
     const response=await commerce(text(body.action),text(body.scope)||"personal",object(body.input))
-    return NextResponse.json(response,{headers:{"Cache-Control":"private, no-store"}})
+    return NextResponse.json(response,{status:body.action === "generateLineSheet" ? 202 : 200,headers:{"Cache-Control":"private, no-store"}})
   } catch(error) {
     return NextResponse.json({error:error instanceof CommerceError ? error.message : "The commerce service is unavailable. Refresh before trying again."},{status:error instanceof CommerceError ? error.status : 503,headers:{"Cache-Control":"private, no-store"}})
   }

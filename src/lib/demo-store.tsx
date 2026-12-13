@@ -1,19 +1,22 @@
 "use client"
 import type {BankView} from "./extensions"
+import type {CompanyDocument,CompanyDocumentPage} from "./company-documents"
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { clearPrivateTokenMemory } from "@/hooks/use-private-token"
 import { invitationLoginDestination } from "./auth-navigation"
-import type { Address, AccountState, CartLine, CommercialRecord } from "./data"
+import type { Address, AccountState, CartLine, CommercialRecord, CommercialMessagePage } from "./data"
 import type { PublicConfig as PublicCommerceConfig, Snapshot } from "./connected-contract"
 
-type Reply = { snapshot: Snapshot; result?: { orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
+type Reply = { snapshot: Snapshot; result?: { document?:CompanyDocument; documentPage?:CompanyDocumentPage; messages?: CommercialMessagePage["messages"]; count?: number; offset?: number; limit?: number; orderId?: string; pending?: boolean; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
 type Registration = { firstName: string; lastName: string; email: string; password: string; company?: string; taxId?: string; address?: string; postal?: string; city?: string; country?:string; phone?:string }
 type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string; providerId?:string }
 
-async function call(action: string, scope: string, input: unknown = {}): Promise<Reply> {
+function call(action: "orderDocuments" | "orderDocument", scope: string, input?: unknown): Promise<Pick<Reply,"result">>
+function call(action: string, scope: string, input?: unknown): Promise<Reply>
+async function call(action: string, scope: string, input: unknown = {}): Promise<Reply | Pick<Reply,"result">> {
   const viewProductId=window.location.pathname.match(/\/products\/([^/]+)$/)?.[1]
   const contextualInput=typeof input==="object"&&input!==null?{...input,...(viewProductId?{viewProductId:decodeURIComponent(viewProductId)}:{})}:input
   const response = await fetch("/api/commerce", {
@@ -25,7 +28,9 @@ async function call(action: string, scope: string, input: unknown = {}): Promise
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) throw Object.assign(new Error(body?.error || "Medusa could not complete this request. Refresh before trying again."),{status:response.status})
-  if (!body?.snapshot || typeof body.snapshot.scope !== "string") throw new Error("The commerce response was incomplete.")
+  if (action === "orderDocuments" || action === "orderDocument") {
+    if (!body?.result || typeof body.result !== "object") throw new Error("The Order document response was incomplete.")
+  } else if (!body?.snapshot || typeof body.snapshot.scope !== "string") throw new Error("The commerce response was incomplete.")
   return body as Reply
 }
 
@@ -227,6 +232,55 @@ function useDemoValue(config: PublicCommerceConfig) {
   const lines = current?.cart.lines ?? []
   return {
     connected: true,
+    refreshCommercial: refresh,
+    readOrderDocuments: async (orderId: string, offset = 0): Promise<CompanyDocumentPage> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("orderDocuments",requestedScope,{orderId,offset})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.documentPage) throw new Error("Order documents unavailable")
+      return result.documentPage
+    },
+    readOrderDocument: async (orderId: string, documentId: string): Promise<CompanyDocument> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("orderDocument",requestedScope,{orderId,documentId})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.document) throw new Error("Order document unavailable")
+      return result.document
+    },
+    readCompanyDocuments: async (offset = 0): Promise<CompanyDocumentPage> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("documents",requestedScope,{offset})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.documentPage) throw new Error("Document history is unavailable")
+      return result.documentPage
+    },
+    readCompanyDocument: async (documentId: string): Promise<CompanyDocument> => {
+      const requestedScope = scopeRef.current
+      const result = (await call("document",requestedScope,{documentId})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!result?.document) throw new Error("Document status is unavailable")
+      return result.document
+    },
+    generateLineSheet: async (format: "pdf" | "xlsx", idempotency_key: string): Promise<CompanyDocument> => {
+      const requestedScope = scopeRef.current
+      try {
+        const result = (await mutate("generateLineSheet",{format,idempotency_key})).result
+        if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+        if (!result?.document) throw new Error("The export request could not be confirmed. Retry with the same request key.")
+        return result.document
+      } catch (failure) {await refresh().catch(() => {});throw failure}
+    },
+    readNegotiationMessages: async (id: string, offset = 0): Promise<CommercialMessagePage> => {
+      const requestedScope = scopeRef.current
+      const page = (await call("negotiationMessages", requestedScope, {id,offset})).result
+      if (requestedScope !== scopeRef.current) throw new Error("The company workspace has changed")
+      if (!page?.messages || page.count === undefined || page.offset === undefined || page.limit === undefined) throw new Error("Message history is unavailable")
+      return {messages:page.messages,count:page.count,offset:page.offset,limit:page.limit}
+    },
+    respondNegotiation: async (id: string, operation: "reviseNegotiation" | "sendNegotiationMessage" | "cancelNegotiation", observedRevision: number, message?: string) => {
+      try { await mutate(operation, {id, revision: observedRevision, ...(message?.trim() ? {message:message.trim()} : {})}) }
+      catch (failure) { await refresh().catch(() => {}); throw failure }
+    },
     extensions:current?.extensions??{paymentMethods:[]},
     applyCredit:async(amount?:number)=>{try{await mutate("applyCredit",amount===undefined?{}:{amount})}catch(failure){await refresh().catch(()=>{});throw failure}},
     removeCredit:async()=>{try{await mutate("removeCredit")}catch(failure){await refresh().catch(()=>{});throw failure}},

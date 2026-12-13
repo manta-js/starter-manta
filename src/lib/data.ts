@@ -43,6 +43,8 @@ export type Order = {
   displayId?: string
   paymentStatus?: string; fulfillmentStatus?: string
 }
+export type CommercialMessage = { id: string; text: string; author_type: string; created_at?: string }
+export type CommercialMessagePage = { messages: CommercialMessage[]; count: number; offset: number; limit: number }
 export type CommercialRecord = {
   id: string
   company: CompanyId
@@ -57,6 +59,10 @@ export type CommercialRecord = {
   orderId?: string
   paymentStatus?: string
   allowedActions?: string[]
+  messages?: { id: string; text: string; author_type: string; created_at?: string }[]
+  history?: { action: string; revision?: number; created_at?: string; message?: string }[]
+  conversationActions?: string[]
+  negotiationStatus?: string
   paymentOptions?: unknown[]
 }
 export const money = (value: number) =>

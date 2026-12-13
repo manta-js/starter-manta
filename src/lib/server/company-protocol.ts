@@ -113,6 +113,8 @@ export function companyRequest(
           message: message(input.message, true),
         },
       }
+    case "negotiationMessages":
+      return {path: `${negotiation()}/messages`, method: "GET", query: page(input)}
     case "sendNegotiationMessage":
       return {
         path: `${negotiation()}/messages`,
