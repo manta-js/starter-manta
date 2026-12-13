@@ -167,7 +167,7 @@ export function companyRequest(
         method: "GET",
         query: {
           fields:
-            "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
+            "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
         },
       }
     case "createCart":
@@ -239,6 +239,7 @@ export function companyRequest(
         method: "POST",
         body: {
           provider_id: identifier(input.provider_id),
+          ...(input.expectedCartUpdatedAt?{expected_cart_updated_at:String(input.expectedCartUpdatedAt)}:{}),
           ...(input.data ? { data: input.data } : {}),
         },
       }

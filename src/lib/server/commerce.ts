@@ -11,7 +11,7 @@ import { customerRegistrationRequest } from "./customer-registration"
 import { effectiveCommerceMode, invitationActionAllowed } from "../commerce"
 import type { Snapshot } from "../connected-contract"
 import { completedGuestCartId } from "./guest-order-recovery"
-import { checkoutFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview } from "./checkout-review"
+import { checkoutFingerprint, checkoutCommercialFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview } from "./checkout-review"
 import { getConfig } from "./config"
 import { companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields } from "./product-search"
 import { companyRequest, listCompanyPages, listCompanyResourcePages } from "./company-protocol"
@@ -22,8 +22,8 @@ export class CommerceError extends Error { constructor(message:string, public st
 const identifier = (value:unknown) => { if(typeof value!=="string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(value)) throw new CommerceError("Invalid identifier"); return value }
 const field = (value:unknown, label:string, max=200) => { const result=text(value).trim(); if(!result || result.length>max) throw new CommerceError(`Check ${label}`); return result }
 const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(value)<1||Number(value)>10000) throw new CommerceError("Quantity must be between 1 and 10,000"); return Number(value) }
-const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
-type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;paymentReady?:boolean}> }
+const cartFields = "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
+type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;commercialFingerprint?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
   if(!["approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
@@ -343,31 +343,35 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     // rewriting delivery or taxes; any changed input requires a new native review.
     const shipping=reuse&&prior?{options:prior.shippingOptions,selected:prior.selectedShippingOptionId}:await prepareCart(cart,input)
     let reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
-    let canPreparePayment=!(business&&companies.find(company=>company.id===scope)?.role==="employee"&&!capabilities?.approvals?.read)
-    if(business&&capabilities?.approvals?.read)canPreparePayment=readCartApproval(await approvalApi("cart",{cartId:reviewed.id})).can_place
-    let providerId=input.providerId?identifier(input.providerId):undefined
-    if(Number(reviewed.total)>0&&canPreparePayment){
-      providerId=identifier(input.providerId)
-      const currentMethods=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer)
-      let method;try{method=paymentChoice(providerId,reviewed.total,currentMethods)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Choose payment",409)}
-      if(!method)throw new CommerceError("Review the current remaining payment amount",409)
-      if(!(reuse&&prior?.paymentReady===true&&prior.providerId===providerId)){
-        if(method.kind==="bank")await extensionApi("bankSession",{cartId:reviewed.id,providerId})
-        else if(business)await companyApi(scope,"payment",{cartId:reviewed.id,provider_id:providerId})
-        else{const existing=object(reviewed.payment_collection);const collection=existing.id?existing:object((await fetchMedusa("/store/payment-collections","POST",{cart_id:reviewed.id})).payment_collection);await fetchMedusa(`/store/payment-collections/${identifier(collection.id)}/payment-sessions`,"POST",{provider_id:providerId})}
-      }
-      reviewed=await getCart();if(!reviewed)throw new CommerceError("Cart is unavailable",409)
-    }
-    session.reviews??={};session.reviews[scope]={token:randomUUID(),fingerprint:checkoutFingerprint(reviewed),deliveryFingerprint:checkoutDeliveryFingerprint(input,shipping.selected),paymentReady:canPreparePayment,shippingOptions:shipping.options,selectedShippingOptionId:shipping.selected,providerId};save()
+    const providerId=input.providerId?identifier(input.providerId):undefined
+    if(providerId){const available=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer);if(!available.some(method=>method.id===providerId))throw new CommerceError("Choose an available payment method",409)}
+    // Review has no external payment effect. Payment preparation starts only
+    // when the buyer confirms this exact, server-signed purchase.
+    session.reviews??={};session.reviews[scope]={token:randomUUID(),fingerprint:checkoutFingerprint(reviewed),commercialFingerprint:checkoutCommercialFingerprint(reviewed),deliveryFingerprint:checkoutDeliveryFingerprint(input,shipping.selected),shippingOptions:shipping.options,selectedShippingOptionId:shipping.selected,providerId};save()
   }
   if(action==="checkout") {
     const cart=await getCart();if(!cart||!array(cart.items).length)throw new CommerceError("Your cart is empty or already completed. Refresh your orders before trying again.",409)
     const review=session.reviews?.[scope]
     if(!review||input.reviewToken!==review.token||checkoutFingerprint(cart)!==review.fingerprint)throw new CommerceError("Your cart has changed. Review delivery and totals before placing your order.",409)
-    if(review.paymentReady!==true)throw new CommerceError("Obtain any required approval, then review this order again to prepare payment.",409)
     if((review.providerId??"")!==(input.providerId??""))throw new CommerceError("Payment method changed. Review your order again.",409)
     if(review.providerId&&!paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer).some(p=>p.id===review.providerId))throw new CommerceError("The selected payment method is no longer available",409)
     const payable=await getCart();if(!payable||checkoutFingerprint(payable)!==review.fingerprint)throw new CommerceError("Your cart changed while preparing payment. Review totals again.",409)
+    if(business&&companies.find(company=>company.id===scope)?.role==="employee"&&!capabilities?.approvals?.read)throw new CommerceError("A Company Admin must place this order",403)
+    if(business&&capabilities?.approvals?.read&&!readCartApproval(await approvalApi("cart",{cartId:payable.id})).can_place)throw new CommerceError("This Company purchase requires approval before payment",403)
+    if(Number(payable.total)>0){
+      const available=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer)
+      let method;try{method=paymentChoice(review.providerId,payable.total,available)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Choose payment",409)}
+      if(!method)throw new CommerceError("Review the current payment amount",409)
+      const existingSession=array(object(payable.payment_collection).payment_sessions).some(session=>session.provider_id===method.id&&["pending","requires_more","authorized","captured","pending_authorization"].includes(text(session.status)))
+      if(!existingSession){
+        if(business){if(typeof payable.updated_at!=="string")throw new CommerceError("Cart revision is unavailable. Refresh before placing the order.",409);await companyApi(scope,"payment",{cartId:payable.id,provider_id:method.id,expectedCartUpdatedAt:payable.updated_at})}
+        else if(method.kind==="bank")await extensionApi("bankSession",{cartId:payable.id,providerId:method.id})
+        else{const current=object(payable.payment_collection);const collection=current.id?current:object((await fetchMedusa("/store/payment-collections","POST",{cart_id:payable.id})).payment_collection);await fetchMedusa(`/store/payment-collections/${identifier(collection.id)}/payment-sessions`,"POST",{provider_id:method.id})}
+      }
+      const prepared=await getCart()
+      if(!prepared||checkoutCommercialFingerprint(prepared)!==checkoutCommercialFingerprint(payable))throw new CommerceError("The purchase changed during payment preparation. Refresh and review it again.",409)
+      review.fingerprint=checkoutFingerprint(prepared);review.commercialFingerprint=checkoutCommercialFingerprint(prepared);save()
+    }
     let completed:Entity
     try {completed=business?await companyApi(scope,"complete",{cartId:cart.id}):await fetchMedusa(`/store/carts/${identifier(cart.id)}/complete`,"POST",{})}
     catch(error) {
@@ -457,7 +461,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   const review=session.reviews?.[scope],reviewed=!!(cart&&review&&review.fingerprint===checkoutFingerprint(cart))
   const deliveryAddress=object(cart?.shipping_address)
   const delivery=deliveryAddress.address_1?{email:text(cart?.email),name:[text(deliveryAddress.first_name),text(deliveryAddress.last_name)].filter(Boolean).join(" "),address:text(deliveryAddress.address_1),postal:text(deliveryAddress.postal_code),city:text(deliveryAddress.city),country:text(deliveryAddress.country_code),phone:text(deliveryAddress.phone)}:undefined
-  const checkout:Snapshot["checkout"]={reviewed,paymentReady:reviewed&&review?.paymentReady===true,...(delivery?{delivery}:{}),...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
+  const checkout:Snapshot["checkout"]={reviewed,...(delivery?{delivery}:{}),...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
   let team:Snapshot["team"]=[],invitations:Snapshot["invitations"]=[],admissions:Snapshot["admissions"]=[]
   if(business) {
     const members=await listCompanyResourcePages(async(offset,limit)=>{const response=await companyApi(scope,"members",{offset,limit});return {rows:array(response.members),count:Number(response.count)}})

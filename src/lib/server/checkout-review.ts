@@ -18,6 +18,10 @@ export function checkoutDeliveryFingerprint(input:Record<string,unknown>,default
  return createHash("sha256").update(JSON.stringify({...values,shippingOptionId:selected})).digest("hex")
 }
 export function canReuseCheckoutReview(stored:Record<string,unknown>|undefined,cart:Entity,input:Record<string,unknown>):boolean {
- if(!stored||typeof stored.deliveryFingerprint!=="string"||stored.fingerprint!==checkoutFingerprint(cart))return false
+ if(!stored||typeof stored.deliveryFingerprint!=="string")return false
+ if(stored.fingerprint!==checkoutFingerprint(cart)&&stored.commercialFingerprint!==checkoutCommercialFingerprint(cart))return false
  try{return stored.deliveryFingerprint===checkoutDeliveryFingerprint(input,typeof stored.selectedShippingOptionId==="string"?stored.selectedShippingOptionId:undefined)}catch{return false}
 }
+
+/** Provider-session progress does not change delivery or the consented purchase. */
+export function checkoutCommercialFingerprint(cart:Entity):string {return checkoutFingerprint({...cart,payment_collection:undefined})}

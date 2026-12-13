@@ -266,6 +266,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     },
     requestApproval:async()=>{await mutate("requestApproval");toast.success("Approval request recorded.")},
     cartId:current?.cart.id,
+    cartLocked:!!current?.extensions?.paymentPrepared||!!current?.extensions?.approvalCart?.request,
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
     countries:current?.countries??[],
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},

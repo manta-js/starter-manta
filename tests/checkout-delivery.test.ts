@@ -11,8 +11,9 @@ test('delivery review is independent of payment choice and client-supplied amoun
  for(const field of Object.keys(input))assert.notEqual(delivery({...input,[field]:'different'}),delivery(input),field)
 })
 test('an approved cart can reuse only its exact server-signed delivery and native facts',()=>{
- const stored={fingerprint:review.checkoutFingerprint(cart),deliveryFingerprint:delivery(input),selectedShippingOptionId:'ship_a'}
+ const stored={commercialFingerprint:review.checkoutCommercialFingerprint(cart),fingerprint:review.checkoutFingerprint(cart),deliveryFingerprint:delivery(input),selectedShippingOptionId:'ship_a'}
  assert.equal(reusable(stored,cart,input),true)
+ assert.equal(reusable(stored,{...cart,payment_collection:{payment_sessions:[{id:"session_a",provider_id:"pp_system_default",status:"pending"}]}},input),true)
  assert.equal(reusable(stored,{...cart,total:121},input),false)
  assert.equal(reusable(stored,cart,{...input,address:'2 rue Test'}),false)
  assert.equal(reusable({...stored,deliveryFingerprint:undefined},cart,input),false)

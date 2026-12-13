@@ -483,13 +483,13 @@ export function CheckoutPage() {
                   e.preventDefault()
                   const form = new FormData(e.currentTarget)
                   setFormError("")
-                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.checkout.delivery?.country || demo.checkout.delivery?.country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
+                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.checkout.delivery?.country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
                   const signature = JSON.stringify(input)
                   const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")
                   try {
                     if (intent === "place") {
                       if (!purchaseAllowed) throw new Error("Meet the Company order minimum and product quantities before placing the order.")
-                      if(!placementAllowed||!demo.checkout.paymentReady)throw new Error("Obtain any required approval, then review the order again to prepare payment.")
+                      if(!placementAllowed)throw new Error("Obtain any required approval, then review the order again to prepare payment.")
                       if (!demo.checkout.reviewed || !demo.checkout.reviewToken || reviewedInput !== signature) throw new Error("Review your current delivery details and total before placing this order.")
                       await demo.placeOrder({ ...input, reviewToken: demo.checkout.reviewToken })
                     } else {
@@ -504,6 +504,8 @@ export function CheckoutPage() {
                 <fieldset disabled={demo.busy} className="contents">
                 <Field
                   id="checkout-email"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.email || demo.customer?.email || ""}
                   name="email"
                   label="Email address"
                   type="email"
@@ -512,6 +514,8 @@ export function CheckoutPage() {
                 />
                 <Field
                   id="checkout-name"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.name || [demo.customer?.firstName,demo.customer?.lastName].filter(Boolean).join(" ")}
                   name="name"
                   label="Full name"
                   required
@@ -519,6 +523,8 @@ export function CheckoutPage() {
                 />
                 <Field
                   id="checkout-phone"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.phone || demo.customer?.phone || ""}
                   name="phone"
                   label={demo.business ? "Phone number" : "Phone number (optional)"}
                   type="tel"
@@ -527,6 +533,8 @@ export function CheckoutPage() {
                 />
                 <Field
                   id="checkout-address"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.address || demo.addresses[demo.scope]?.street || ""}
                   name="address"
                   label="Delivery address"
                   required
@@ -535,6 +543,8 @@ export function CheckoutPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <Field
                     id="checkout-postal"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.postal || demo.addresses[demo.scope]?.postal || ""}
                     name="postal"
                     label="Postal code"
                     required
@@ -542,6 +552,8 @@ export function CheckoutPage() {
                   />
                   <Field
                     id="checkout-city"
+                  readOnly={demo.cartLocked}
+                  defaultValue={demo.checkout.delivery?.city || demo.addresses[demo.scope]?.city || ""}
                     name="city"
                     label="City"
                     required
@@ -550,7 +562,7 @@ export function CheckoutPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="checkout-country">Country</Label>
-                  <Select value={country || demo.checkout.delivery?.country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setReviewedInput("") }} name="country" disabled={demo.busy}>
+                  <Select value={country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setReviewedInput("") }} name="country" disabled={demo.busy||demo.cartLocked}>
                     <SelectTrigger id="checkout-country" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -562,23 +574,23 @@ export function CheckoutPage() {
                 <Separator />
                 <div className="space-y-3">
                   <Label>Payment</Label>
-                  <RadioGroup value={selectedPayment} onValueChange={value=>{setPayment(value);setReviewedInput("")}} disabled={demo.total===0}>
+                  <RadioGroup value={selectedPayment} onValueChange={value=>{setPayment(value);setReviewedInput("")}} disabled={demo.total===0||demo.extensions.paymentPrepared}>
                     {methods.map(method=><div key={method.id} className="flex items-center gap-3 rounded-md border p-4"><RadioGroupItem value={method.id} id={`payment-${method.id}`}/><Label htmlFor={`payment-${method.id}`} className="font-normal">{method.label}</Label></div>)}
                   </RadioGroup>
                 </div>
                 {!!demo.checkout.shippingOptions.length && <div className="grid gap-2">
                   <Label htmlFor="checkout-shipping">Delivery method</Label>
-                  <Select value={shippingOption || demo.checkout.selectedShippingOptionId || ""} onValueChange={(value) => { setShippingOption(value); setReviewedInput("") }} disabled={demo.busy}>
+                  <Select value={shippingOption || demo.checkout.selectedShippingOptionId || ""} onValueChange={(value) => { setShippingOption(value); setReviewedInput("") }} disabled={demo.busy||demo.cartLocked}>
                     <SelectTrigger id="checkout-shipping" className="w-full"><SelectValue placeholder="Choose delivery" /></SelectTrigger>
                     <SelectContent>{demo.checkout.shippingOptions.map((option) => <SelectItem key={option.id} value={option.id}>{option.name}{option.amount == null ? "" : ` · ${money(option.amount)}`}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>}
                 {formError && <Notice title="Order not placed">{formError}</Notice>}
-                <Button type="submit" value="review" size="lg" variant="outline" className="w-full" disabled={demo.busy || !demo.countries.length || (demo.total>0&&!selectedPayment) || (creditDecisionNeeded&&!creditDecided)}>
+                <Button type="submit" value="review" size="lg" variant="outline" className="w-full" disabled={demo.busy || !demo.countries.length || (demo.total>0&&!selectedPayment&&placementAllowed) || (creditDecisionNeeded&&!creditDecided)}>
                   Review order
                 </Button>
                 {reviewedInput && demo.checkout.reviewed && <Notice title="Review your order">Check the delivery method, tax and total shown before placing your order.</Notice>}
-                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.paymentReady || !demo.checkout.reviewToken || !purchaseAllowed || !placementAllowed}>
+                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.reviewToken || !purchaseAllowed || !placementAllowed}>
                   Place order
                   <ArrowRight />
                 </Button>
