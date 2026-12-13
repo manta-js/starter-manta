@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import {productQuantityState} from "@/lib/commerce"
+import {variantQuantityState} from "@/lib/commerce"
 import {BankCartPanel,BankOrderPanel,CompanyCreditPanel,PurchaseNotice} from "./extensions"
 import { purchaseCheckoutAllowed } from "@/lib/extensions"
 import { useState } from "react"
@@ -267,9 +267,10 @@ export function ProductPage({ product }: { product: Product }) {
   const variant = product.variants?.find((variant) => variant.id === variantId)
   const color = variant?.options.find(option => /^(colou?r)$/i.test(option.title))?.value || product.color
   const selectedProduct = { ...product, color, image: variant?.image || product.image }
-  const initial=productQuantityState(product.id,product.minimumQuantity,demo.lines,1)
-  const [quantity, setQuantity] = useState(initial.initialQuantity)
-  const {minimum,already,canAdd}=productQuantityState(product.id,product.minimumQuantity,demo.lines,quantity)
+  const initial=variantQuantityState(variantId,variant?.quantityMultiple,demo.lines,1)
+  const [quantities, setQuantities] = useState<Record<string,number>>({})
+  const quantity=quantities[variantId]??initial.initialQuantity
+  const {multiple,already,canAdd}=variantQuantityState(variantId,variant?.quantityMultiple,demo.lines,quantity)
   return (
     <div className={demo.business ? "" : "page-width py-8 sm:py-10"}>
       <div className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
@@ -343,16 +344,17 @@ export function ProductPage({ product }: { product: Product }) {
               Delivery options are confirmed at checkout
             </p>
           )}
-          {demo.extensions.productRuleError&&<Notice title="Product minimum unavailable">{demo.extensions.productRuleError}</Notice>}
-          {minimum>1&&<Notice title="Product minimum">Minimum {minimum} across all variants. Already in your cart: {already}.</Notice>}
+          {multiple>1&&<Notice title="Variant lot">Sold in multiples of {multiple} for this variant. Already in your cart: {already}.</Notice>}
           <div className="flex items-center gap-3">
             <Quantity
               quantity={quantity}
+              step={multiple}
+              min={initial.initialQuantity}
               disabled={demo.busy || demo.recovery.pending}
               max={10000}
               label={product.name}
               onChange={(q) => {
-                if (Number.isInteger(q) && q > 0 && q <= 10000) setQuantity(q)
+                if (Number.isInteger(q) && q > 0 && q <= 10000) setQuantities(previous=>({...previous,[variantId]:q}))
               }}
             />
             <Button

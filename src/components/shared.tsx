@@ -148,12 +148,16 @@ export function Quantity({
   onChange,
   label,
   max = 999,
+  min = 1,
+  step = 1,
   disabled = false,
 }: {
   quantity: number
   onChange: (q: number) => void
   label: string
   max?: number
+  min?: number
+  step?: number
   disabled?: boolean
 }) {
   return (
@@ -162,9 +166,9 @@ export function Quantity({
         type="button"
         variant="ghost"
         size="icon-sm"
-        disabled={disabled || quantity <= 1}
+        disabled={disabled || quantity <= min}
         aria-label={`Decrease ${label}`}
-        onClick={() => onChange(quantity - 1)}
+        onClick={() => onChange(Math.max(min,min+(Math.ceil((quantity-min)/step)-1)*step))}
       >
         <Minus className="size-3" />
       </Button>
@@ -172,7 +176,8 @@ export function Quantity({
         aria-label={`Quantity of ${label}`}
         disabled={disabled}
         type="number"
-        min={1}
+        min={min}
+        step={step}
         max={max}
         value={quantity}
         onChange={(e) => {
@@ -184,9 +189,9 @@ export function Quantity({
         type="button"
         variant="ghost"
         size="icon-sm"
-        disabled={disabled || quantity >= max}
+        disabled={disabled || min+(Math.floor((quantity-min)/step)+1)*step > max}
         aria-label={`Increase ${label}`}
-        onClick={() => onChange(quantity + 1)}
+        onClick={() => onChange(min+(Math.floor((quantity-min)/step)+1)*step)}
       >
         <Plus className="size-3" />
       </Button>

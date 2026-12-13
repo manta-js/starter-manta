@@ -19,9 +19,11 @@ export function invitationActionAllowed(action:string,enabled:boolean):boolean {
   return action === "revokeInvitation" || enabled
 }
 
-/** Quantity rules apply to the resulting product across all native variants. */
-export function productQuantityState(productId:string,rule:number|undefined,lines:readonly {productId:string;quantity:number}[],requested:number){
-  const minimum=rule??1
-  const already=lines.filter(line=>line.productId===productId).reduce((sum,line)=>sum+line.quantity,0)
-  return {minimum,already,initialQuantity:Math.max(1,minimum-already),canAdd:Number.isSafeInteger(requested)&&requested>0&&already+requested>=minimum}
+/** A lot belongs to one native variant. Sibling colours/sizes never contribute. */
+export function variantQuantityState(variantId:string,rule:number|undefined,lines:readonly {variantId?:string;quantity:number}[],requested:number){
+  const multiple=rule??1
+  if(!Number.isSafeInteger(multiple)||multiple<1)throw new Error("Invalid quantity multiple")
+  const already=lines.filter(line=>line.variantId===variantId).reduce((sum,line)=>sum+line.quantity,0)
+  const remainder=already%multiple
+  return {multiple,already,initialQuantity:remainder===0?multiple:multiple-remainder,canAdd:Number.isSafeInteger(requested)&&requested>0&&requested<=10000&&(already+requested)%multiple===0}
 }

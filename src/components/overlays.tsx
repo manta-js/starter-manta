@@ -80,6 +80,9 @@ export function Overlays() {
                           </p>
                           <Quantity
                             quantity={line.quantity}
+                            min={p?.variants?.find(variant=>variant.id===line.variantId)?.quantityMultiple??1}
+                            step={p?.variants?.find(variant=>variant.id===line.variantId)?.quantityMultiple??1}
+                            max={10000}
                             disabled={demo.busy || demo.recovery.pending}
                             label={p?.name ?? line.productId}
                             onChange={(quantity) => demo.updateQuantity(index, quantity)}

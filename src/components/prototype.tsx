@@ -121,6 +121,7 @@ function Router() {
   return (
     <div data-testid="react-prototype" data-mode={demo.mode} aria-busy={demo.busy}>
       {demo.error && <div role="alert" className="border-b bg-muted px-6 py-3 text-sm">{demo.error}</div>}
+      {demo.extensions.productRuleError && <div role="alert" className="border-b bg-muted px-6 py-3 text-sm">Variant lots unavailable. {demo.extensions.productRuleError}</div>}
       <a
         href="#main"
         className="sr-only fixed top-2 left-2 z-[100] rounded-md bg-background px-4 py-2 focus:not-sr-only"

@@ -26,7 +26,7 @@ export function extensionRequest(
   path: string
   method: "GET" | "POST" | "DELETE"
   body?: Input
-  query?: Record<string, string>
+  query?: Record<string, string | string[]>
 } {
   const company = () => {
     if (scope === "personal") throw new Error("Choose a Company workspace")
@@ -34,6 +34,12 @@ export function extensionRequest(
   }
   const cart = () => id(input.cartId)
   switch (operation) {
+    case "productRules": {
+      if(!Array.isArray(input.variantIds)||!input.variantIds.length||input.variantIds.length>100)throw new Error("Choose between 1 and 100 variants")
+      const ids=input.variantIds.map(id)
+      if(new Set(ids).size!==ids.length)throw new Error("Duplicate variant selection")
+      return {path:`${company()}/purchase-rules`,method:"GET",query:{variant_ids:ids}}
+    }
     case "productRule":
       return {
         path: `${company()}/purchase-rules`,

@@ -23,9 +23,8 @@ export function PurchaseNotice() {
         </Notice>
       )}
       {violations.map((q) => (
-        <Notice key={q.product_id} title="Product minimum">
-          {demo.productById(q.product_id)?.name ?? q.product_id}: minimum {q.minimum_quantity}{" "}
-          across all variants; current quantity {q.quantity}.
+        <Notice key={q.variant_id??q.product_id} title="Variant lot">
+          {demo.productById(q.product_id)?.name ?? q.product_id} · {demo.productById(q.product_id)?.variants?.find(variant=>variant.id===q.variant_id)?.size ?? "Variant unavailable"}: multiples of {q.quantity_multiple??q.minimum_quantity}; current quantity {q.quantity}.
         </Notice>
       ))}
     </>

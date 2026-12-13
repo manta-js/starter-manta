@@ -54,7 +54,7 @@ export type PurchaseView = {
     missing_amount: string
     currency_code: string
   }
-  quantities: { product_id: string; quantity: number; minimum_quantity: number; allowed: boolean }[]
+  quantities: { product_id: string; variant_id?: string; quantity: number; quantity_multiple?: number; minimum_quantity?: number; allowed: boolean }[]
 }
 export type ExtensionState = {
   productRuleError?: string

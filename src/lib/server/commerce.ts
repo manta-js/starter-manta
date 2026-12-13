@@ -211,10 +211,26 @@ export async function commerce(action:string, requestedScope:string, input:Entit
       const page=array(result.products);products.push(...page.map(mapProduct)); if(offset+page.length>=Number(result.count??page.length)) break; if(!page.length) throw new CommerceError("Incomplete product catalogue",502)
     }
   }
-  if(business&&capabilities?.purchaseRules?.read&&input.viewProductId){
-    const product=products.find(product=>product.id===identifier(input.viewProductId))
-    if(product)try{const rule=await extensionApi("productRule",{productId:product.id});if(!Number.isSafeInteger(rule.minimum_quantity)||Number(rule.minimum_quantity)<1)throw new CommerceError("Purchase quantity rule is unavailable",502);product.minimumQuantity=Number(rule.minimum_quantity)}
-    catch(error){extensions.productRuleError=error instanceof Error?error.message:"Product minimum is unavailable"}
+  if(business&&capabilities?.purchaseRules?.read){
+    const variants=products.flatMap(product=>(product.variants??[]).map(variant=>({product,variant})))
+    try {
+      const resolved=new Map<string,number>()
+      for(let offset=0;offset<variants.length;offset+=100){
+        const batch=variants.slice(offset,offset+100),requested=new Map(batch.map(item=>[item.variant.id,item.product.id]))
+        const response=await extensionApi("productRules",{variantIds:[...requested.keys()]})
+        const rules=array(response.variants)
+        if(rules.length!==requested.size)throw new CommerceError("Incomplete variant quantity rules",502)
+        for(const rule of rules){
+          const variantId=text(rule.variant_id),multiple=Number(rule.quantity_multiple)
+          if(!requested.has(variantId)||requested.get(variantId)!==rule.product_id||resolved.has(variantId)||!Number.isSafeInteger(multiple)||multiple<1)throw new CommerceError("Invalid variant quantity rules",502)
+          resolved.set(variantId,multiple)
+        }
+      }
+      for(const {variant} of variants)variant.quantityMultiple=resolved.get(variant.id)!
+    } catch(error){
+      extensions.productRuleError=error instanceof Error?error.message:"Variant lots are unavailable"
+      if(["add","updateQuantity","checkout","requestQuote"].includes(action))throw new CommerceError(extensions.productRuleError,502)
+    }
   }
   const getCart=async()=> {const id=session.carts[scope]; if(!id)return null; try { const response=business?await companyApi(scope,"cart",{cartId:id}):await fetchMedusa(`/store/carts/${identifier(id)}`,"GET",undefined,{fields:cartFields}); const cart=object(response.cart); if(cart.completed_at) {if(!business&&!customer)session.pendingGuestOrderCart=identifier(cart.id);delete session.carts[scope];save();return null} return cart } catch(error) {if(error instanceof CommerceError && error.status===404){delete session.carts[scope];save();return null}throw error} }
   const makeCart=async(persist=true)=> {const response=business?await companyApi(scope,"createCart",{region_id:config.region,sales_channel_id:config.channel,email:customer?.email}):await fetchMedusa("/store/carts","POST",{region_id:config.region,sales_channel_id:config.channel,...(customer?{email:customer.email}:{})}); const cart=object(response.cart);identifier(cart.id);if(persist){session.carts[scope]=text(cart.id);save()}return cart}

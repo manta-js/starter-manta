@@ -1,4 +1,5 @@
 "use client"
+import { variantQuantityState } from "@/lib/commerce"
 
 import Link from "next/link"
 import { useState } from "react"
@@ -605,8 +606,8 @@ export function ReorderPage() {
           type="number"
           disabled={demo.busy || demo.recovery.pending}
           min="0"
-          max="99"
-          step="1"
+          max="10000"
+          step={demo.productById(id)?.variants?.find(variant=>variant.id===(variants[id]??defaultVariant(id)))?.quantityMultiple??1}
           inputMode="numeric"
           value={quantities[id] ?? "0"}
           onChange={(e) => {
@@ -626,10 +627,10 @@ export function ReorderPage() {
         if (
           rows.some((product) => {
             const quantity = Number(quantities[product.id] ?? 0)
-            return !Number.isInteger(quantity) || quantity < 0 || quantity > 99
+            return !Number.isInteger(quantity) || quantity < 0 || quantity > 10000
           })
         ) {
-          setError("Use whole quantities between 0 and 99.")
+          setError("Use whole quantities between 0 and 10000.")
           return
         }
         const selectedRows=rows.filter(p=>Number(quantities[p.id])>0)
@@ -642,9 +643,12 @@ export function ReorderPage() {
           setError("Choose at least one quantity before adding your selection.")
           return
         }
-        if (selected.some((l) => !Number.isInteger(l.quantity) || l.quantity > 99)) {
-          setError("Use whole quantities between 0 and 99.")
+        if (selected.some((l) => !Number.isInteger(l.quantity) || l.quantity > 10000)) {
+          setError("Use whole quantities between 0 and 10000.")
           return
+        }
+        if(selected.some(line=>!variantQuantityState(line.variantId,demo.productById(line.productId)?.variants?.find(variant=>variant.id===line.variantId)?.quantityMultiple,demo.lines,line.quantity).canAdd)){
+          setError("Use the required lot for each selected variant. Other variants do not count toward its lot.");return
         }
         demo.add(selected)
       }}
