@@ -76,7 +76,7 @@ export function extensionRequest(
       return { path: `/store/bank-transfers/orders/${id(input.orderId)}`, method: "GET" }
     case "bankSession":
       return {
-        path: `/store/bank-transfers/carts/${cart()}/payment-session`,
+        path: scope==="personal"?`/store/bank-transfers/carts/${cart()}/payment-session`:`${company()}/carts/${cart()}/payment-sessions`,
         method: "POST",
         body: { provider_id: id(input.providerId) },
       }

@@ -1,3 +1,4 @@
+import {listRequest} from "./lists-protocol"
 import { workspaceRole } from "./company-protocol"
 import type {ExtensionState,BankView,CreditView,PurchaseView} from "../extensions"
 import {extensionRequest,paymentMethods,paymentChoice} from "./extension-protocol"
@@ -23,7 +24,7 @@ const quantity = (value:unknown) => { if(!Number.isSafeInteger(value)||Number(va
 const cartFields = "*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation"].includes(action))throw new CommerceError("Unsupported commerce action")
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""
@@ -183,6 +184,18 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   const extensions:ExtensionState={lists:capabilities?.lists,approvals:capabilities?.approvals,purchaseRules:capabilities?.purchaseRules,companyCredit:capabilities?.companyCredit,bankTransfer:bankFeature,paymentMethods:availableMethods}
   const shopping=business || mode!=="b2b"
   if(!shopping && !["snapshot","login","logout","register","acceptInvitation","updateAddress","updateProfile"].includes(action)) throw new CommerceError("Use an authorised company workspace to shop",403)
+  const listsApi=async(operation:string,values:Entity={})=>{let request;try{request=listRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check list request")};return fetchMedusa(request.path,request.method,request.body,request.query)}
+  if(action==="lists") {
+    if(!customer||!capabilities?.lists?.read)throw new CommerceError("Saved lists are unavailable",customer?403:401)
+    const operation=text(input.operation)
+    if(operation==="cart")throw new CommerceError("Use the current cart transfer action")
+    return {result:{payload:await listsApi(operation,object(input.values))}}
+  }
+  if(capabilities?.lists?.installed){
+    const settings=object((await fetchMedusa("/store/lists-settings")).settings)
+    if(["enabled","personal_enabled","company_enabled","templates_enabled"].some(key=>typeof settings[key]!=="boolean"))throw new CommerceError("List settings are unavailable",502)
+    extensions.listSettings=settings as NonNullable<ExtensionState["listSettings"]>
+  }
   if(action==="search") {
     let query:ReturnType<typeof searchInput>
     try {query=searchInput(input)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check your search")}
@@ -241,6 +254,14 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     const additions=lines.map(entry=>{const line=object(entry),product=products.find(p=>p.id===line.productId),variant=selectedProductVariant(product,line);if(!variant)throw new CommerceError("This product variant is unavailable");return {variant_id:variant.id,quantity:quantity(line.quantity)}})
     if(business){if(additions.length===1)await companyApi(scope,"addLine",{cartId:cart.id,...additions[0]});else await companyApi(scope,"addLines",{cartId:cart.id,items:additions})}
     else for(const line of additions)await fetchMedusa(`/store/carts/${identifier(cart.id)}/line-items`,"POST",line)
+  }
+  if(action==="listCart") {
+    if(!customer||!capabilities?.lists?.read)throw new CommerceError("Saved lists are unavailable",customer?403:401)
+    if(extensions.productRuleError)throw new CommerceError(extensions.productRuleError,502)
+    const cart=await getCart()||await makeCart()
+    await listsApi("cart",{listId:input.listId,itemIds:input.itemIds,cartId:cart.id})
+    if(session.reviews)delete session.reviews[scope];save()
+    result={listTransferred:true}
   }
   if(action==="ensureCart"&&!await getCart())await makeCart()
   if(action==="add") {const cart=await getCart()||await makeCart();await addLines(cart,input.lines)}

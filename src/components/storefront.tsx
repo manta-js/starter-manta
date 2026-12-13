@@ -1,5 +1,6 @@
 "use client"
 
+import {SaveToList} from "./lists"
 import Image from "next/image"
 import Link from "next/link"
 import {variantQuantityState} from "@/lib/commerce"
@@ -367,6 +368,7 @@ export function ProductPage({ product }: { product: Product }) {
               <ArrowRight />
             </Button>
           </div>
+          <SaveToList variantId={variantId} quantity={quantity}/>
           <QuoteRequest product={product} size={variant?.size} quantity={quantity} />
           <Accordion type="multiple" defaultValue={["description"]}>
             <AccordionItem value="description">

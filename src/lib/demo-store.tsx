@@ -238,6 +238,23 @@ function useDemoValue(config: PublicCommerceConfig) {
       const bytes=Uint8Array.from(atob(download.content_base64),c=>c.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:download.mime_type}))
       const link=document.createElement("a");link.href=url;link.download=download.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
     },
+    listAction:async(operation:string,values:Record<string,unknown>={})=>{
+      const requestedScope=scopeRef.current
+      const response=await fetch("/api/commerce",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({action:"lists",scope:requestedScope,input:{operation,values}})})
+      const body=await response.json().catch(()=>null)
+      if(!response.ok)throw new Error(body?.error||"The list operation could not be confirmed. Refresh before trying again.")
+      if(scopeRef.current!==requestedScope)throw new Error("Your workspace changed. Open the list in the current workspace.")
+      if(!body?.result?.payload||typeof body.result.payload!=="object")throw new Error("Incomplete list response")
+      return body.result.payload as Record<string,unknown>
+    },
+    addListToCart:async(listId:string,itemIds?:string[])=>{
+      const requestedScope=scopeRef.current
+      if(requestedScope!=="personal"&&(recovery.pending||sessionStorage.getItem(recoveryKey(requestedScope))))throw new Error("Resolve the unconfirmed cart before adding a list.")
+      const creating=requestedScope!=="personal"&&!current?.cart.id
+      if(creating){sessionStorage.setItem(recoveryKey(requestedScope),"pending");setRecovery({pending:true,carts:[],loading:false})}
+      await mutate("listCart",{listId,...(itemIds?{itemIds}:{})})
+      if(scopeRef.current===requestedScope){if(creating){sessionStorage.removeItem(recoveryKey(requestedScope));setRecovery({pending:false,carts:[],loading:false})};setCartOpen(true)}
+    },
     admissionSettings:current?.admissionSettings??{registrationMode:"review",invitationsEnabled:false},
     countries:current?.countries??[],
     checkout:current?.checkout??{reviewed:false,shippingOptions:[]},

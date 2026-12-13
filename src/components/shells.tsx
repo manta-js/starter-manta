@@ -456,6 +456,7 @@ function WorkspaceNavigation() {
   const links = [
     { path: "/catalog", label: "Catalog", icon: Package },
     { path: "/reorder", label: "Reorder", icon: Repeat2 },
+    ...(demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&(demo.extensions.listSettings.company_enabled||demo.extensions.listSettings.templates_enabled)?[{path:"/lists",label:"Lists",icon:FileText}]:[]),
     { path: "/orders", label: "Orders", icon: Package },
     ...(demo.quotation ? [{ path: "/quotes", label: "Quotes", icon: FileText }] : []),
     ...(demo.salesProposals ? [{ path: "/proposals", label: "Proposals", icon: Handshake }] : []),
@@ -503,6 +504,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         catalog: "Catalog",
         products: "Product",
         reorder: "Reorder",
+        lists: "Lists",
         orders: "Orders",
         quotes: "Quotes",
         proposals: "Proposals",

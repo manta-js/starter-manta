@@ -237,6 +237,7 @@ export function PersonalAccount({ section = "overview" }: { section?: string }) 
           ) : undefined
         }
       />
+      {demo.mode!=="b2b"&&demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&(demo.extensions.listSettings.personal_enabled||demo.extensions.listSettings.templates_enabled)&&<div className="mb-6"><Button asChild variant="outline"><Link href="/lists">Personal lists and merchant templates</Link></Button></div>}
       {demo.admissions.length > 0 && <Card className="mb-6 max-w-3xl shadow-none"><CardHeader><CardTitle className="text-base">Business access requests</CardTitle><CardDescription>Refresh your account to check for updates. Approved requests may require accepting the merchant invitation.</CardDescription></CardHeader><CardContent className="space-y-4">{demo.admissions.map(request=><div key={request.id} className="space-y-1"><p className="text-sm font-medium">{request.name} · {request.status}</p>{request.reason && <p className="text-sm text-muted-foreground">{request.reason}</p>}</div>)}<Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>demo.refresh()}>Refresh status</Button></CardContent></Card>}
       {identity ? (
         <div className="max-w-3xl space-y-8">

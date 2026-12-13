@@ -1,5 +1,6 @@
 "use client"
 
+import {ListsPage} from "./lists"
 import { Suspense } from "react"
 import { usePathname } from "next/navigation"
 import { PrivateTokenCapture } from "@/hooks/use-private-token"
@@ -106,6 +107,7 @@ function Router() {
   else if (section === "register" && demo.mode !== "b2b") content = <RegisterPage />
   else if (section === "business-invitation" && demo.mode !== "b2c") content = <BusinessInvitationPage />
   else if (section === "business-access" && demo.mode !== "b2c") content = <RegisterPage business />
+  else if (section === "lists") content = <ListsPage key={`${demo.scope}-${productId||"index"}`} id={productId} />
   else if (business && section === "settings") content = <CompanyAccount />
   else if (business && section === "reorder") content = <ReorderPage key={demo.company?.id} />
   else if (business && section === "quotes") content = <CommercialPage kind="quote" />

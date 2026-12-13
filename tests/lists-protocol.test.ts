@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as protocol from '../src/lib/server/lists-protocol.ts'
-const request=(scope:string,operation:string,input:Record<string,unknown>={})=>(protocol as unknown as {listRequest:Function}).listRequest(scope,operation,input)
+import {listRequest} from '../src/lib/server/lists-protocol.ts'
+const request=(scope:string,operation:string,input:Record<string,unknown>={})=>listRequest(scope,operation,input)
 test('personal and Company lists have explicit owners and bounded pages',()=>{
  assert.deepEqual(request('personal','index',{offset:20}),{path:'/store/lists',method:'GET',query:{context:'personal',limit:20,offset:20}})
  assert.deepEqual(request('company_a','templates'),{path:'/store/b2b/companies/company_a/list-templates',method:'GET',query:{limit:20,offset:0}})
