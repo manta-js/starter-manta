@@ -683,7 +683,7 @@ export function OrderDetailPage({ id }: { id: string }) {
     <div className={demo.business ? "" : "page-width py-10 sm:py-12"}>
       <PageHeader
         compact={demo.business}
-        eyebrow="Your Manta order"
+        eyebrow="Your order"
         title={`Order ${order.displayId ?? order.id}`}
         description="Order details from your Medusa account."
       />
@@ -728,7 +728,7 @@ export function OrderDetailPage({ id }: { id: string }) {
             <CardHeader>
               <Package className="size-5" />
               <CardTitle>
-                Delivery: {order.fulfillmentStatus ?? "Not available"}
+                Delivery: {order.fulfillmentStatus?.replaceAll("_", " ") ?? "Not available"}
               </CardTitle>
               <CardDescription className="leading-relaxed">
                 Payment: {order.paymentStatus ?? "Not available"}. Delivery and payment statuses are reported separately from the order status.
