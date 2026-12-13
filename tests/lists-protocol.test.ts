@@ -12,7 +12,7 @@ test('list writes use native variant identities and positive integral quantities
  assert.deepEqual(request('company_a','addItem',{listId:'list_a',variantId:'variant_blue',quantity:32}),{path:'/store/b2b/companies/company_a/lists/list_a/items',method:'POST',body:{variant_id:'variant_blue',quantity:32}})
  assert.throws(()=>request('company_a','addItem',{listId:'list_a',variantId:'variant_blue',quantity:1.5}))
  assert.throws(()=>request('personal','create',{title:' '}))
- assert.equal(request('personal','create',{title:' Monthly order '}).body.title,'Monthly order')
+ assert.equal(request('personal','create',{title:' Monthly order '}).body?.title,'Monthly order')
 })
 test('templates copy independently or transfer an explicit selection to the current native cart',()=>{
  assert.deepEqual(request('company_a','copy',{listId:'template_a',title:'Spring'}),{path:'/store/b2b/companies/company_a/lists/template_a/copy',method:'POST',body:{title:'Spring'}})
