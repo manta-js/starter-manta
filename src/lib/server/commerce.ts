@@ -543,7 +543,9 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     catch(error){extensions.approvalError=error instanceof Error?error.message:"Approval status is unavailable"}
   }
   if(cart&&business&&capabilities?.purchaseRules?.read)extensions.purchase=await extensionApi("cartRules",{cartId:cart.id}) as PurchaseView
-  if(cart&&customer&&bankFeature?.read&&array(object(cart.payment_collection).payment_sessions).some(s=>text(s.provider_id).startsWith("pp_bank-transfer_")&&!["canceled","error"].includes(text(s.status))))extensions.bank=await extensionApi("bankCart",{cartId:cart.id}) as BankView
+  const selectedBankProvider=availableMethods.some(method=>method.kind==="bank"&&method.id===session.reviews?.[scope]?.providerId)
+  const activeBankSession=!!(cart&&array(object(cart.payment_collection).payment_sessions).some(s=>text(s.provider_id).startsWith("pp_bank-transfer_")&&!["canceled","error"].includes(text(s.status))))
+  if(cart&&customer&&bankFeature?.read&&(selectedBankProvider||activeBankSession))extensions.bank=await extensionApi("bankCart",{cartId:cart.id}) as BankView
   extensions.paymentPrepared=!!(cart&&array(object(cart.payment_collection).payment_sessions).some(session=>["pending","requires_more","authorized","captured","pending_authorization"].includes(text(session.status))))
   extensions.selectedProviderId=session.reviews?.[scope]?.providerId
   const review=session.reviews?.[scope],reviewed=!!(cart&&review&&review.fingerprint===checkoutFingerprint(cart))
