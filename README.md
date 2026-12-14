@@ -122,6 +122,8 @@ npm run build
 PORT=8000 npm start
 ```
 
+For CI builds with limited disk space, run `MANTA_BUILD_CACHE=false npm run build` to disable Webpack caching. Omitting this variable preserves the default cache behavior. Only the exact value `false` disables the cache; the option does not change application features.
+
 For HTTPS, set `MANTA_COOKIE_SECURE=true` and `MANTA_PUBLIC_ORIGIN=https://your-store.example` on the deployment server. Configure backend email delivery to use password recovery and invitation emails.
 
 ## License
