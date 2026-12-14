@@ -49,10 +49,11 @@ export function ListsPage({id}:{id?:string}){
  },[demo.scope,id,type,offset,epoch,usage.enabled])
  const act=async(operation:()=>Promise<void>)=>{if(pending)return;setPending(true);setError("");try{await operation()}catch(failure){setError(problem(failure))}finally{setPending(false)}}
  const refresh=()=>setEpoch(value=>value+1)
- if(!usage.enabled)return <EmptyPanel title="Saved lists are unavailable." description="Sign in to a workspace with Lists enabled." />
+ const pageClassName=demo.business?"space-y-6":"page-width space-y-6 py-10 sm:py-12"
+ if(!usage.enabled)return <div className={pageClassName}><EmptyPanel title="Saved lists are unavailable." description="Sign in to a workspace with Lists enabled." /></div>
  const editable=!!list&&list.scope!=="template"&&usage.owned
  const add=async(itemIds?:string[])=>{if(!list)return;await demo.addListToCart(list.id,itemIds)}
- return <div className="space-y-6" data-testid="saved-lists">
+ return <div className={pageClassName} data-testid="saved-lists">
   <PageHeader eyebrow={demo.business?"Company purchasing":"Your account"} title={list?.title||(id?"List":"Lists")} description="Save native product variants and quantities. Prices, stock and purchase rules are checked again when adding to your current cart." />
   {error&&<div role="alert" className="rounded-lg border p-4 text-sm">{error}<Button variant="link" onClick={refresh}>Refresh</Button></div>}
   {loading?<p role="status" className="text-sm text-muted-foreground">Loading lists…</p>:id&&!list?null:!id?<>
