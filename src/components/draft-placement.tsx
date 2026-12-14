@@ -4,6 +4,7 @@ import Link from "next/link"
 import {useDemo} from "@/lib/demo-store"
 import type {CommercialRecord} from "@/lib/data"
 import type {DraftApprovalStatus} from "@/lib/approvals"
+import {readDraftAuthority} from "@/lib/draft-authority-read"
 import {Button} from "@/components/ui/button"
 import {Card,CardHeader,CardTitle,CardDescription,CardContent} from "@/components/ui/card"
 import {Badge} from "@/components/ui/badge"
@@ -19,13 +20,14 @@ export function DraftPlacementPanel({record}:{record:CommercialRecord}){
  useEffect(()=>{api.current=demo.approvalAction},[demo.approvalAction])
  useEffect(()=>{
   let canceled=false
+  const authorityRead=new AbortController()
   const frame=window.requestAnimationFrame(()=>{
    setStatus(null);setError("");setLoading(enabled&&!finalizing)
    if(finalizing){setPlacement(null);return}
    if(!enabled||!draftOrderId||!acceptanceId||!revision)return
-   void api.current("draft",{draftOrderId,revision,propositionId:record.id,acceptanceId}).then(value=>{if(!canceled)setStatus(value as DraftApprovalStatus)}).catch(failure=>{if(!canceled)setError(message(failure))}).finally(()=>{if(!canceled)setLoading(false)})
+   void readDraftAuthority(api.current,{scope:demo.scope,draftOrderId,revision,propositionId:record.id,acceptanceId},authorityRead.signal).then(value=>{if(!canceled)setStatus(value as DraftApprovalStatus)}).catch(failure=>{if(!canceled)setError(message(failure))}).finally(()=>{if(!canceled)setLoading(false)})
   })
-  return()=>{canceled=true;window.cancelAnimationFrame(frame)}
+  return()=>{canceled=true;authorityRead.abort();window.cancelAnimationFrame(frame)}
  },[demo.scope,record.id,draftOrderId,acceptanceId,revision,enabled,finalizing,epoch])
  const request=status?.request,terminal=request?.status==="rejected"||request?.status==="invalidated"
  const companyPaymentFlow=!finalizing&&!!record.paymentOptions?.length
