@@ -12,7 +12,7 @@ import {mapNegotiation} from "../src/lib/server/mapping.ts"
 const record=mapNegotiation({id:"proposal_a",origin:"merchant",revision:2,status:"published",delivery_deferred:true,draft_order:{id:"draft_a",items:[],total:42}},"company_a")
 const delivery=parseOfferDelivery({revision:2,draft_version:8,shipping_addresses:[{id:"address_a",address_1:"1 Factory Street",city:"Paris",country_code:"fr"}],shipping_options:[{id:"option_a",name:"Standard",shipping_profile_id:"profile_a",shipping_profile_name:"Standard products"},{id:"option_b",name:"Large delivery",shipping_profile_id:"profile_b",shipping_profile_name:"Large products"}],selected_shipping_address_id:"address_a",selected_shipping_option_id:"option_a",selected_shipping_option_ids:["option_a","option_b"],order:{id:"draft_a",shipping_total:5},quote_total:47,currency_code:"eur",ready:true},record)
 function render(view:typeof delivery|null){
- const file=new URL("../src/features/negotiation/delivery-checkout.tsx",import.meta.url),nativeRequire=createRequire(file),exports:Record<string,any>={}
+ const file=new URL("../src/features/negotiation/delivery-checkout.tsx",import.meta.url),nativeRequire=createRequire(file),exports={} as {OfferDeliveryCheckout:import("react").ComponentType<{record:typeof record;onObserve:()=>void}>}
  let cursor=0
  const state=[view,false,"",view?.selectedOptionIds??[]]
  vm.runInNewContext(ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require(name:string){
