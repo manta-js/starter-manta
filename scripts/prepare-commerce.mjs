@@ -78,6 +78,7 @@ async function generateCommerce(root) {
   server.push(`export const serverFeatures: ServerFeature[] = [${[...config.plugins.map(id=>id.replaceAll("-","_")),...(config.plugins.some(id=>["quotation","sales-proposals"].includes(id))?["negotiation"]:[])].join(", ")}]`)
   server.push(`export function paymentMethods(response:Entity,authenticated:boolean){return [...nativePaymentMethods(response,authenticated),...serverFeatures.flatMap(feature=>feature.paymentMethods?.(response,authenticated)??[])]}
 export async function featurePayment(ctx:FeatureContext,cart:Entity,method:import("@/lib/extensions").PaymentMethod){for(const feature of serverFeatures)if(await feature.preparePayment?.(ctx,cart,method))return true;return false}
+export function featurePreflight(action:string,scope:string,input:Entity){for(const feature of serverFeatures)feature.preflight?.(action,scope,input)}
 export async function featureEarlyAction(ctx:FeatureEarlyContext){for(const feature of serverFeatures){const response=await feature.earlyAction?.(ctx);if(response)return response}}
 export async function featureReadAction(ctx:FeatureReadContext){for(const feature of serverFeatures){const response=await feature.readAction?.(ctx);if(response)return response}}
 export async function featureActions(ctx:FeatureContext){for(const feature of serverFeatures){const response=await feature.action?.(ctx);if(response)return response}}

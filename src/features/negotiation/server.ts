@@ -17,6 +17,7 @@ export const feature:ServerFeature={request,id:"negotiation",
   if (["reviseNegotiation", "sendNegotiationMessage", "cancelNegotiation"].includes(action)) {
     if (!business) throw new CommerceError("Select a company workspace",403)
     const record = object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition)
+    assertOrigin(record,quotation,salesProposals)
     if (!Number.isSafeInteger(input.revision) || input.revision !== record.revision) throw new CommerceError("This offer has changed. Refresh and review the current revision before sending again.",409)
     await companyApi(scope,action,{negotiationId:record.id,revision:input.revision,message:input.message})
     ctx.result= {recordId:record.id}

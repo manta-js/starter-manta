@@ -3,3 +3,7 @@ const offer={id:'prop_a',draft_order_id:'order_draft',revision:4,status:'publish
 test('already converted native Order is finalized separately from a new Draft purchase',()=>{const record=mapNegotiation(offer,'company_a');assert.deepEqual(record.placement,{state:'converted',resumeAvailable:true,finalizationAvailable:true,orderId:'order_draft'});assert.equal(record.orderId,undefined);assert.equal(record.status,'Accepted');});
 test('later commercial expiry cannot prevent recording receipts for the already placed Order',()=>{const record=mapNegotiation({...offer,expired:true},'company_a');assert.equal(record.status,'Accepted');assert.equal(record.placement?.finalizationAvailable,true);});
 test('another Order or an unverified finalization flag is not a resumption grant',()=>{assert.throws(()=>mapNegotiation({...offer,placement:{...offer.placement,order_id:'other_order'}},'company_a'));assert.throws(()=>mapNegotiation({...offer,placement:{...offer.placement,finalization_available:'yes'}},'company_a'));});
+
+for(const state of ["converting","reconciliation_required"])test(`server-authorized finalization preserves an already converted Order in ${state}`,()=>{
+ const record=mapNegotiation({...offer,placement:{...offer.placement,state}},'company_a');assert.equal(record.placement?.finalizationAvailable,true);assert.ok(record.placementActions?.includes('resume_placement'))
+})

@@ -18,6 +18,7 @@ export type FeatureReadContext=Pick<FeatureContext,"action"|"input"|"scope"|"bus
 export type FeatureEarlyContext=Pick<FeatureContext,"action"|"input"|"scope"|"token"|"config"|"capabilities"|"fetchMedusa"|"companyApi">
 export type SnapshotContext=FeatureContext&{cart:Entity|null;commercialRecords:Snapshot["commercial"]}
 export type ServerFeature={id:string;
+ preflight?:(action:string,scope:string,input:Entity)=>void;
  earlyAction?:(context:FeatureEarlyContext)=>Promise<{result:Entity}|void>;
  readAction?:(context:FeatureReadContext)=>Promise<{result:Entity}|void>;
 

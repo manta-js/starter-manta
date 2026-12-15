@@ -1,6 +1,6 @@
 import {CommerceError, identifier, field, quantity} from "./commerce-guards"
 export {CommerceError} from "./commerce-guards"
-import {featureEarlyAction, featureReadAction, featureActions, featureProducts, featureSnapshot, featureCartLocked, featureCheckout, featureResource, paymentMethods, featurePayment, coreCommerce} from "@manta/features.server"
+import {featurePreflight, featureEarlyAction, featureReadAction, featureActions, featureProducts, featureSnapshot, featureCartLocked, featureCheckout, featureResource, paymentMethods, featurePayment, coreCommerce} from "@manta/features.server"
 import type {FeatureContext} from "@/features/server-context"
 import {cartLineIntentId, cartLineIntentRequest, cartLineIntentStatus} from "./cart-intent-native"
 import type {ExtensionState} from "../extensions"
@@ -21,6 +21,7 @@ export type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<
 export async function commerce(action:string, requestedScope:string, input:Entity) {
   if(!["placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
   assertStaticAction(action)
+  featurePreflight(action,requestedScope||"personal",input)
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
   const options={httpOnly:true,secure:config.secure,sameSite:"lax" as const,path:"/",maxAge:60*60*24*7}
   let token=jar.get(`${prefix}auth`)?.value || ""

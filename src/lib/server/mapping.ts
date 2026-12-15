@@ -1,5 +1,5 @@
-import type { Address, CartLine, CommercialRecord, Order, Product } from "../data"
-import type { Snapshot } from "../connected-contract"
+import type {Address, CartLine, CommercialRecord, Order, Product} from "../data"
+import type {Snapshot} from "../connected-contract"
 export type Entity = Record<string, unknown>
 export const object = (value: unknown): Entity => value && typeof value === "object" && !Array.isArray(value) ? value as Entity : {}
 export const array = (value: unknown): Entity[] => Array.isArray(value) ? value.map(object) : []
@@ -76,7 +76,7 @@ export function mapNegotiation(record: Entity, company: string, products: Produc
   let placement:CommercialRecord["placement"]
   if(record.placement!==undefined&&record.placement!==null){
     if(typeof rawPlacement.state!=="string"||typeof rawPlacement.resume_available!=="boolean"||typeof rawPlacement.finalization_available!=="boolean")throw new Error("Native placement information is unavailable")
-    if(rawPlacement.finalization_available&&(!rawPlacement.resume_available||!["converted","committed"].includes(rawPlacement.state)||!draftOrderId||rawPlacement.order_id!==draftOrderId))throw new Error("Order finalization does not match this native Draft")
+    if(rawPlacement.finalization_available&&(!rawPlacement.resume_available||!["converting","converted","committed","reconciliation_required"].includes(rawPlacement.state)||!draftOrderId||rawPlacement.order_id!==draftOrderId))throw new Error("Order finalization does not match this native Draft")
     if(rawPlacement.order_id!==undefined&&rawPlacement.order_id!==draftOrderId)throw new Error("Placement refers to another native Order")
     placement={state:rawPlacement.state,resumeAvailable:rawPlacement.resume_available,finalizationAvailable:rawPlacement.finalization_available,...(typeof rawPlacement.order_id==="string"?{orderId:rawPlacement.order_id}:{})}
   }

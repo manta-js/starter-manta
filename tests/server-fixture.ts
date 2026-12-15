@@ -10,10 +10,10 @@ import {prepareCommerce} from "../scripts/prepare-commerce.mjs"
 import type {Snapshot} from "../src/lib/connected-contract"
 const root=fileURLToPath(new URL("../",import.meta.url)),nativeRequire=createRequire(import.meta.url)
 /** Execute the real selected server graph with only HTTP, cookies and infrastructure replaced. */
-export async function serverFixture(config:Record<string,unknown>,plugins:string[],globals:Record<string,unknown>){
+export async function serverFixture(config:Record<string,unknown>,plugins:string[],globals:Record<string,unknown>,options:{lists?:{personal:boolean;company:boolean;templates:boolean}}={}){
  const temp=await mkdtemp(join(tmpdir(),"commerce-fixture-")),virtual=new Map<string,string>()
  try{
-  await writeFile(join(temp,"storefront.config.mjs"),`export default ${JSON.stringify({commerceMode:config.mode,plugins})}`)
+  await writeFile(join(temp,"storefront.config.mjs"),`export default ${JSON.stringify({commerceMode:config.mode,plugins,...options})}`)
   const composition=await prepareCommerce(temp)
   for(const name of ["manifest.ts","features.server.ts"])virtual.set(resolve(root,".manta/generated",name),await readFile(join(temp,".manta/generated",name),"utf8"))
   const cache=new Map<string,{exports:Record<string,unknown>}>()
