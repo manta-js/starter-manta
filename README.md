@@ -14,7 +14,7 @@ Built with Next.js, TypeScript, Tailwind CSS 4 and shadcn/ui. Connect it to any 
 | `mixed` | Medusa 2 + Manta | Retail storefront and separate company workspaces. |
 | `b2b` | Medusa 2 + Manta | Private company shopping after sign-in. |
 
-Set `commerceMode` in `storefront.config.mjs`, then rebuild. B2C is the standalone default. Manta is the name of the theme; using its retail storefront does not require the Manta backend extensions. The business features below require Manta Core and its matching backend integration.
+Configure `manta` in `next.config.ts` for company commerce, then rebuild. With no `manta` key, the starter uses native B2C. Manta is the name of the theme; using its retail storefront does not require the Manta backend extensions. The business features below require Manta Core and its matching backend integration.
 
 ## Retail storefront
 
@@ -89,7 +89,7 @@ MANTA_COOKIE_SECURE=false
 
 The **Medusa variables** select the backend, Store API key, pricing region and sales channel. Use the same names whether the backend runs plain Medusa or Manta. Your backend must have products priced for that region/channel and delivery options configured.
 
-The **Manta variables** configure signed session cookies and infrastructure; commerce composition belongs to `storefront.config.mjs`. They do not install or activate a backend plugin. Generate the cookie secret locally:
+The **Manta variables** configure signed session cookies and infrastructure; commerce composition belongs to the typed `manta` option in `next.config.ts`. They do not install or activate a backend plugin. Generate the cookie secret locally:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
@@ -156,7 +156,7 @@ All commerce operations go through explicit same-origin BFF actions with httpOnl
 
 ## Company roles, saved lists and purchase approvals
 
-Select Lists or Approvals explicitly in `storefront.config.mjs`, rebuild, and register the matching plugins in the backend. The CLI launch selection omits Approvals and Purchase Rules. The storefront never grants backend permissions. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
+Select Lists or Approvals explicitly in `next.config.ts` under `manta.plugins`, rebuild, and register the matching plugins in the backend. The CLI launch selection omits Approvals and Purchase Rules. The storefront never grants backend permissions. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
 
 A Buyer has a separate role in each company. Company Admins manage the team and can place orders. Members prepare purchases, use shared lists and negotiate offers. Their ability to place an order is decided by Core and, when installed, Approvals. A role in one company does not grant access to another. Inviting a person does not create active company access before that person accepts the invitation.
 
@@ -178,20 +178,24 @@ This URL contains no credential and is not a storefront `NEXT_PUBLIC` setting. N
 
 ### Build-time commerce configuration
 
-Edit `storefront.config.mjs` to choose `commerceMode` (`b2c`, `b2b`, `mixed`) and the explicit `plugins` list, then rebuild and redeploy. The standalone default is native Medusa B2C with no plugins. Known plugins are `quotation`, `sales-proposals`, `company-credit`, `lists`, `sales-representative`, `bank-transfer`, `documents`, `approvals` and `purchase-rules`. The CLI launch selection excludes the last two. Lists accepts `lists: { personal: true, company: true, templates: true }`. This public file must not contain secrets. Configure matching plugins in the backend's `medusa-config.ts`; backend identity, company access and payment checks remain authoritative.
+`next.config.ts` is the only composition authority. The standalone file has no `manta` key and uses native Medusa B2C. To enable company commerce, add a typed option inside its existing `withManta` wrapper:
 
-The build generates `.manta/generated/` locally. `MANTA_COMMERCE_MODE` and backend capability discovery do not select this build's composition.
-
-For example, the CLI launch configuration uses an explicit seven-plugin selection:
-
-```js
-const config = {
-  commerceMode: "mixed",
-  plugins: ["quotation", "sales-proposals", "company-credit", "lists",
-    "sales-representative", "bank-transfer", "documents"],
-  lists: { personal: true, company: true, templates: true },
-}
-export default config
+```ts
+export default withManta({
+  // Native Next options stay here.
+  /* BEGIN MANTA CONFIG */
+  manta: {
+    commerce: { mode: "mixed" }, // or "b2b_only", matching Core conventions
+    plugins: ["quotation", "sales-proposals", "company-credit", "lists",
+      "sales-representative", "bank-transfer", "documents"],
+    lists: { personal: true, company: true, templates: true },
+  },
+  /* END MANTA CONFIG */
+})
 ```
 
-To remove Quotation, remove `"quotation"` from this list and rebuild. Sales Proposals retains the shared agreement and Draft engine. Restore the identifier and rebuild to restore the Quotation journey. Changing environment variables or backend settings does not change an already-built storefront.
+`MantaConfig` and `MantaPluginId` are exported as types from `scripts/manta-next-config.mjs`. The helper removes `manta` before returning native Next options. Unknown modes, plugin IDs, duplicate selections and invalid list options fail the build. Approvals and Purchase Rules are known optional IDs (`approvals`, `purchase-rules`) and remain excluded from the CLI launch selection. Without Manta configuration, do not set a `b2c` mode: omit the key entirely.
+
+Use `npm run commerce:generate` (`next typegen`) to regenerate `.manta/generated/` through Next's official configuration loader. Tests and type checks use that same command; `next dev` and `next build` trigger the wrapper directly. Optional environment expressions in `next.config.ts` are evaluated for the build. Production `next start` never regenerates composition: changing the source or an environment value requires a rebuild to change the artifact.
+
+To remove Quotation, remove its ID from `manta.plugins` and rebuild. Sales Proposals keeps the shared agreement and native Draft engine. Restore the ID and rebuild to restore its journey. Configure matching backend plugins in `medusa-config.ts`; backend identity, Company access, stock and financial checks remain authoritative. The generated manifest contains only public composition data, never infrastructure URLs or secrets. The former separate storefront configuration file is no longer read.

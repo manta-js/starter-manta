@@ -7,22 +7,22 @@ import {mkdtemp, writeFile, readFile, readdir, rm} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
 test("static composition rejects ambiguous or invalid declarations", () => {
-  for (const config of [null, {}, {commerceMode:"other",plugins:[]}, {commerceMode:"b2b",plugins:["all"]}, {commerceMode:"b2b",plugins:["lists","lists"]}, {commerceMode:"b2c",plugins:["quotation"]}, {commerceMode:"b2b",plugins:[],secret:"private"}, {commerceMode:"b2b",plugins:["lists"],lists:{personal:true,company:1}}]) assert.throws(() => validateConfig(config))
-  assert.deepEqual(validateConfig({commerceMode:"b2c",plugins:[]}).plugins, [])
-  assert.deepEqual(validateConfig({commerceMode:"mixed",plugins:["approvals","purchase-rules"]}).plugins, ["approvals","purchase-rules"])
+  for (const config of [null, {}, {commerce:{mode:"other"},plugins:[]}, {commerce:{mode:"mixed"},plugins:["all"]}, {commerce:{mode:"mixed"},plugins:["lists","lists"]}, {commerce:{mode:"b2c"},plugins:["quotation"]}, {commerce:{mode:"mixed"},plugins:[],secret:"private"}, {commerce:{mode:"mixed"},plugins:["lists"],lists:{personal:true,company:1}}]) assert.throws(() => validateConfig(config))
+  assert.deepEqual(validateConfig(undefined).plugins, [])
+  assert.deepEqual(validateConfig({commerce:{mode:"mixed"},plugins:["approvals","purchase-rules"]}).plugins, ["approvals","purchase-rules"])
+
 })
 test("generation is deterministic, public, and replaces the previous selection", async () => {
   const root=await mkdtemp(join(tmpdir(),"static-commerce-"))
   try {
-    await writeFile(join(root,"storefront.config.mjs"),'export default {commerceMode:"mixed",plugins:["quotation","sales-proposals"]}')
-    const first=await prepareCommerce(root)
+    const config={commerce:{mode:"mixed" as const},plugins:["quotation","sales-proposals"] as const}
+    const first=await prepareCommerce(config,root)
     const manifest=await readFile(join(root,".manta/generated/manifest.ts"),"utf8")
     assert.ok(first.compositionHash)
-    assert.equal((await prepareCommerce(root)).compositionHash, first.compositionHash)
+    assert.equal((await prepareCommerce(config,root)).compositionHash, first.compositionHash)
     assert.equal(await readFile(join(root,".manta/generated/manifest.ts"),"utf8"),manifest)
-    await writeFile(join(root,"storefront.config.mjs"),'export default {commerceMode:"b2c",plugins:[]}')
     await writeFile(join(root,".manta/generated/removed-plugin.ts"),"throw new Error(\"stale\")")
-    const second=await prepareCommerce(root)
+    const second=await prepareCommerce(undefined,root)
     assert.notEqual(second.compositionHash,first.compositionHash)
     assert.doesNotMatch(await readFile(join(root,".manta/generated/features.client.tsx"),"utf8"),/(?:import |export \{)[^\n]*from[^\n]*(?:quotation|sales-proposals)/)
     assert.doesNotMatch(await readFile(join(root,".manta/generated/features.server.ts"),"utf8"),/(?:import |export \{)[^\n]*from[^\n]*(?:quotation|sales-proposals)/)
@@ -42,10 +42,9 @@ test("native quantities ignore leftover optional lot metadata",()=>{
 test("only selected adapters survive TypeScript erasure in both generated entries",async()=>{
  const root=await mkdtemp(join(tmpdir(),"static-entries-"))
  try{
-  const launch=["quotation","sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents"]
+  const launch=["quotation","sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents"] as const
   for(const [mode,plugins] of [["b2c",[]],["b2b",launch],["mixed",launch],["b2b",launch.filter(id=>id!=="quotation")],["b2b",[]],["b2b",[...launch,"approvals","purchase-rules"]]] as const){
-   await writeFile(join(root,"storefront.config.mjs"),`export default ${JSON.stringify({commerceMode:mode,plugins})}`)
-   await prepareCommerce(root)
+   await prepareCommerce(mode==="b2c"?undefined:{commerce:{mode:mode==="b2b"?"b2b_only":"mixed"},plugins},root)
    for(const name of ["features.client.tsx","features.server.ts"]){
     const code=ts.transpileModule(await readFile(join(root,".manta/generated",name),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
     for(const id of ["quotation","sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents","approvals","purchase-rules"]){

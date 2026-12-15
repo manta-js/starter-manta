@@ -1,7 +1,7 @@
 import ts from "typescript"
 import {createRequire} from "node:module"
 import {readFileSync, existsSync} from "node:fs"
-import {mkdtemp, writeFile, readFile, rm} from "node:fs/promises"
+import {mkdtemp, readFile, rm} from "node:fs/promises"
 import {tmpdir} from "node:os"
 import {join, dirname, resolve} from "node:path"
 import {fileURLToPath} from "node:url"
@@ -13,8 +13,7 @@ const root=fileURLToPath(new URL("../",import.meta.url)),nativeRequire=createReq
 export async function serverFixture(config:Record<string,unknown>,plugins:string[],globals:Record<string,unknown>,options:{lists?:{personal:boolean;company:boolean;templates:boolean}}={}){
  const temp=await mkdtemp(join(tmpdir(),"commerce-fixture-")),virtual=new Map<string,string>()
  try{
-  await writeFile(join(temp,"storefront.config.mjs"),`export default ${JSON.stringify({commerceMode:config.mode,plugins,...options})}`)
-  const composition=await prepareCommerce(temp)
+  const composition=await prepareCommerce(config.mode==="b2c"?undefined:{commerce:{mode:config.mode==="b2b"?"b2b_only":"mixed"},plugins:plugins as import("../scripts/manta-next-config.mjs").MantaPluginId[],...options},temp)
   for(const name of ["manifest.ts","features.server.ts"])virtual.set(resolve(root,".manta/generated",name),await readFile(join(temp,".manta/generated",name),"utf8"))
   const cache=new Map<string,{exports:Record<string,unknown>}>()
   function load(filename:string):Record<string,unknown>{

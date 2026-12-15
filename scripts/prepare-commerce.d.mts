@@ -1,4 +1,5 @@
-export type StorefrontConfig = { commerceMode:"b2c"|"b2b"|"mixed"; plugins:string[]; lists?:{personal?:boolean;company?:boolean;templates?:boolean} }
-export function validateConfig(value:unknown): Required<StorefrontConfig>
-export function prepareCommerce(root?:string):Promise<Required<StorefrontConfig> & {compositionHash:string}>
-export const pluginIds:readonly string[]
+import type {MantaConfig,MantaPluginId} from "./manta-next-config.mjs"
+export type NormalizedStorefrontConfig={commerceMode:"b2c"|"b2b"|"mixed";plugins:MantaPluginId[];lists:{personal:boolean;company:boolean;templates:boolean}}
+export function validateConfig(value:unknown):NormalizedStorefrontConfig
+export function prepareCommerce(value:MantaConfig|undefined,root?:string):Promise<NormalizedStorefrontConfig & {compositionHash:string}>
+export const pluginIds:readonly MantaPluginId[]

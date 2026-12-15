@@ -50,7 +50,7 @@ test("production startup does not read a changed source composition",async()=>{
  const {default:configure}=await import("../next.config.ts")
  const temp=await mkdtemp(join(tmpdir(),"built-composition-")),previous=process.cwd()
  try{
-  await writeFile(join(temp,"storefront.config.mjs"),'throw new Error("Changed source configuration must wait for a rebuild")')
+  await writeFile(join(temp,"next.config.ts"),'throw new Error("Changed source configuration must wait for a rebuild")')
   const manifest=new URL("../.manta/generated/manifest.ts",import.meta.url)
   const before=await stat(manifest,{bigint:true})
   process.chdir(temp)

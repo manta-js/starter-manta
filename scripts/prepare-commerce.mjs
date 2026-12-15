@@ -1,22 +1,21 @@
 import { createHash } from "node:crypto"
-import { readFile, readdir, mkdir, writeFile, rename, rm } from "node:fs/promises"
+import { readdir, mkdir, writeFile, rename, rm } from "node:fs/promises"
 import { resolve, join } from "node:path"
-import { pathToFileURL, fileURLToPath } from "node:url"
 
 export const pluginIds = Object.freeze(["quotation", "sales-proposals", "company-credit", "lists", "sales-representative", "bank-transfer", "documents", "approvals", "purchase-rules"])
 export function validateConfig(value) {
   const object = input => input !== null && typeof input === "object" && !Array.isArray(input)
-  if (!object(value)) throw new Error("storefront.config.mjs must export a configuration object")
-  if (Object.keys(value).some(key => !["commerceMode", "plugins", "lists"].includes(key))) throw new Error("Unknown storefront configuration option")
-  if (!["b2c", "b2b", "mixed"].includes(value.commerceMode)) throw new Error("commerceMode must be b2c, b2b or mixed")
-  if (!Array.isArray(value.plugins) || value.plugins.some(id => !pluginIds.includes(id))) throw new Error("plugins must be an explicit list of known plugin identifiers")
-  if (new Set(value.plugins).size !== value.plugins.length) throw new Error("Duplicate storefront plugin")
-  if (value.commerceMode === "b2c" && value.plugins.some(id => !["bank-transfer", "documents"].includes(id))) throw new Error("B2B plugins require b2b or mixed commerceMode")
-  if (value.lists !== undefined && (!object(value.lists) || Object.entries(value.lists).some(([key, enabled]) => !["personal", "company", "templates"].includes(key) || typeof enabled !== "boolean"))) throw new Error("lists accepts only boolean personal, company and templates options")
+  if(value === undefined)return {commerceMode:"b2c",plugins:[],lists:{personal:false,company:false,templates:false}}
+  if (!object(value)) throw new Error("manta must be a configuration object when provided")
+  if (Object.keys(value).some(key => !["commerce", "plugins", "lists"].includes(key))) throw new Error("Unknown Manta configuration option")
+  if (!object(value.commerce) || Object.keys(value.commerce).some(key=>key!=="mode") || !["b2b_only", "mixed"].includes(value.commerce.mode)) throw new Error("manta.commerce.mode must be b2b_only or mixed; omit manta for native B2C")
+  if (!Array.isArray(value.plugins) || value.plugins.some(id => !pluginIds.includes(id))) throw new Error("manta.plugins must be an explicit list of known plugin identifiers")
+  if (new Set(value.plugins).size !== value.plugins.length) throw new Error("Duplicate Manta plugin")
+  if (value.lists !== undefined && (!object(value.lists) || Object.keys(value.lists).some(key => !["personal", "company", "templates"].includes(key)) || Object.values(value.lists).some(option=>typeof option!=="boolean"))) throw new Error("manta.lists options must be booleans")
   if (!value.plugins.includes("lists") && value.lists && Object.values(value.lists).some(Boolean)) throw new Error("Enabled list options require the lists plugin")
   const plugins = pluginIds.filter(id => value.plugins.includes(id))
   const enabled = plugins.includes("lists")
-  return {commerceMode:value.commerceMode, plugins, lists:{personal:enabled && (value.lists?.personal ?? true), company:enabled && (value.lists?.company ?? true), templates:enabled && (value.lists?.templates ?? true)}}
+  return {commerceMode:value.commerce.mode==="b2b_only"?"b2b":"mixed", plugins, lists:{personal:enabled && (value.lists?.personal ?? true), company:enabled && (value.lists?.company ?? true), templates:enabled && (value.lists?.templates ?? true)}}
 }
 const slots = {
   quotation: {QuoteRequest:"@/features/quotation/quote-request",QuotationPage:"@/features/quotation/client"},
@@ -29,18 +28,15 @@ const slots = {
   "purchase-rules":{PurchaseNotice:"@/features/purchase-rules/panels"},
 }
 const preparations = new Map()
-export function prepareCommerce(root = process.cwd()) {
+export function prepareCommerce(value, root = process.cwd()) {
  root=resolve(root)
  const previous=preparations.get(root)??Promise.resolve()
- const pending=previous.catch(()=>{}).then(()=>generateCommerce(root))
+ const pending=previous.catch(()=>{}).then(()=>generateCommerce(value, root))
  preparations.set(root,pending)
  return pending.finally(()=>{if(preparations.get(root)===pending)preparations.delete(root)})
 }
-async function generateCommerce(root) {
-  const filename=resolve(root,"storefront.config.mjs")
-  const source=await readFile(filename,"utf8")
-  const raw=(await import(`${pathToFileURL(filename).href}?source=${createHash("sha256").update(source).digest("hex")}`)).default
-  const config=validateConfig(raw)
+async function generateCommerce(value,root) {
+  const config=validateConfig(value)
   const compositionHash=createHash("sha256").update(JSON.stringify(config)).digest("hex")
   const manifest={...config,compositionHash}
   const client=['"use client"']
@@ -92,7 +88,7 @@ export async function featureRequest(scope:string,operation:string,input:Entity,
   const target=join(root,".manta/generated")
   await mkdir(target,{recursive:true})
   const files={
-    "manifest.ts":`// Generated from storefront.config.mjs. Public, build-time data only.\nexport const composition = ${JSON.stringify(manifest,null,2)} as const\n`,
+    "manifest.ts":`// Generated from next.config.ts manta options. Public, build-time data only.\nexport const composition = ${JSON.stringify(manifest,null,2)} as const\n`,
     "features.client.tsx":client.join("\n")+"\n",
     "features.server.ts":server.join("\n")+"\n",
   }
@@ -104,4 +100,3 @@ export async function featureRequest(scope:string,operation:string,input:Entity,
   for(const name of await readdir(target))if(!(name in files))await rm(join(target,name),{recursive:true,force:true})
   return manifest
 }
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) prepareCommerce().catch(error=>{console.error(error);process.exitCode=1})
