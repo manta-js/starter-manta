@@ -40,7 +40,7 @@ const list={id:"list_private",scope:"personal",title:"Weekend favourites",items:
 test("personal saved items render as illustrated retail cards with their actual variant",()=>{
  const {html,text}=render({list})
  assert.match(html,/<article/)
- assert.match(html,/<img[^>]*alt="Everyday Tee"/)
+ assert.match(html,/<img[^>]*alt="Everyday Tee, Black"/)
  assert.match(text,/Everyday Tee/)
  assert.match(text,/Medium/)
  assert.match(text,/Add to cart/)

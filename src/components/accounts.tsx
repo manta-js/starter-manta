@@ -810,9 +810,9 @@ export function CommercialPage({ kind }: { kind: "quote" | "proposal" }) {
                   </TableHeader>
                   <TableBody>
                     {records.map((record) => (
-                      <TableRow key={record.id}>
+                      <TableRow key={record.id} data-testid={`commercial-record-${record.id}`}>
                         <TableCell className="py-4 pl-4 whitespace-normal sm:pl-6">
-                          <p className="max-w-40 break-all font-medium sm:max-w-none">{record.id}</p>
+                          <p className="max-w-40 break-all font-medium sm:max-w-none">{record.displayId?`#${record.displayId}`:record.title}</p>
                           <p className="mt-1 text-xs text-muted-foreground">{record.title}</p>
                           <p className="mt-1 text-xs text-muted-foreground sm:hidden">
                             {money(record.total)}
@@ -828,7 +828,8 @@ export function CommercialPage({ kind }: { kind: "quote" | "proposal" }) {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`View ${record.kind} ${record.id}`}
+                            data-testid={`view-commercial-${record.id}`}
+                            aria-label={`View ${record.kind} ${record.displayId?`#${record.displayId}`:record.title}`}
                             onClick={() => setSelectedId(record.id)}
                           >
                             <ArrowRight />
@@ -903,7 +904,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
           <>
             <DialogHeader>
               <p className="eyebrow break-all">
-                {record.id} · {demo.company?.name}
+                {record.displayId?`#${record.displayId}`:record.title} · {demo.company?.name}
               </p>
               <DialogTitle className="text-xl">{record.title}</DialogTitle>
               <DialogDescription>Your account team</DialogDescription>
