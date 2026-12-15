@@ -1,19 +1,19 @@
 "use client"
-import {useEffect,useRef,useState} from "react"
+import {useEffect, useRef, useState} from "react"
 import {useSearchParams} from "next/navigation"
 import Link from "next/link"
 import {toast} from "sonner"
 import {useDemo} from "@/lib/demo-store"
 import {approvalLandingDestination} from "@/lib/auth-navigation"
-import type {ApprovalRequest,ApprovalPolicy} from "@/lib/approvals"
+import type {ApprovalRequest, ApprovalPolicy} from "@/lib/approvals"
 import {Button} from "@/components/ui/button"
 import {Input} from "@/components/ui/input"
 import {Label} from "@/components/ui/label"
-import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from "@/components/ui/select"
-import {Card,CardHeader,CardTitle,CardDescription,CardContent} from "@/components/ui/card"
-import {Table,TableHeader,TableBody,TableHead,TableRow,TableCell} from "@/components/ui/table"
+import {Select, SelectTrigger, SelectValue, SelectContent, SelectItem} from "@/components/ui/select"
+import {Card, CardHeader, CardTitle, CardDescription, CardContent} from "@/components/ui/card"
+import {Table, TableHeader, TableBody, TableHead, TableRow, TableCell} from "@/components/ui/table"
 import {Badge} from "@/components/ui/badge"
-import {EmptyPanel,Notice,PageHeader} from "./shared"
+import {EmptyPanel, Notice, PageHeader} from "./shared"
 import {LoginPage} from "./content"
 const message=(error:unknown)=>error instanceof Error?error.message:"The approval operation could not be confirmed. Refresh before trying again."
 const scalar=(value:unknown)=>typeof value==="string"||typeof value==="number"?String(value):"—"
@@ -95,9 +95,9 @@ export function ApprovalsPage(){
    <div className="flex flex-wrap gap-3"><Select value={filter} onValueChange={value=>{setFilter(value);setOffset(0)}}><SelectTrigger className="w-48" aria-label="Approval status"><SelectValue/></SelectTrigger><SelectContent>{["all","pending","approved","rejected","invalidated"].map(value=><SelectItem key={value} value={value}>{value==="all"?"All statuses":value}</SelectItem>)}</SelectContent></Select>{admin&&<Select value={buyerFilter} onValueChange={value=>{setBuyerFilter(value);setOffset(0)}}><SelectTrigger className="w-60" aria-label="Requesting Buyer"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All Buyers</SelectItem>{demo.team.map(member=><SelectItem key={member.id} value={member.id}>{member.name||"Buyer"}</SelectItem>)}</SelectContent></Select>}</div>
    <Card><CardContent className="p-0"><Table><TableHeader><TableRow><TableHead>Request</TableHead><TableHead>Buyer</TableHead><TableHead>Amount</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{rows.map(row=><TableRow key={row.id}><TableCell><Link className="font-medium hover:underline" href={`${demo.href("/approvals")}?approval_id=${encodeURIComponent(row.id)}`}>{date(row.created_at)}</Link></TableCell><TableCell>{name(row.buyer_id)}</TableCell><TableCell>{row.amount} {row.currency_code.toUpperCase()}</TableCell><TableCell><Badge variant="secondary">{status(row)}</Badge></TableCell></TableRow>)}</TableBody></Table>{!rows.length&&<p className="p-6 text-sm text-muted-foreground">No purchase requests match these filters.</p>}</CardContent></Card>
    <div className="flex justify-between text-sm"><span>{count} requests</span><div className="flex gap-2"><Button variant="outline" disabled={!offset} onClick={()=>setOffset(value=>Math.max(0,value-20))}>Previous</Button><Button variant="outline" disabled={offset+20>=count} onClick={()=>setOffset(value=>value+20)}>Next</Button></div></div>
-   <Card><CardHeader><CardTitle>Monthly purchasing authority</CardTitle><CardDescription>Employee allowance per Company, currency and UTC calendar month. Zero requires approval for every order. Company Admins have unlimited authority.</CardDescription></CardHeader><CardContent className="space-y-5">
-    {admin&&<form className="flex flex-wrap items-end gap-3" onSubmit={event=>{event.preventDefault();void act(async()=>{await demo.approvalAction("setPolicy",{buyerId,currencyCode:currency,limit});toast.success("Monthly purchasing authority saved.")})}}><div className="min-w-52 space-y-2"><Label>Employee</Label><Select value={buyerId} onValueChange={setBuyerId}><SelectTrigger aria-label="Employee allowance"><SelectValue placeholder="Choose an Employee"/></SelectTrigger><SelectContent>{demo.team.filter(member=>member.role==="employee").map(member=><SelectItem key={member.id} value={member.id}>{member.name||"Employee"}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label htmlFor="monthly-limit">Monthly limit ({currency.toUpperCase()||"currency unavailable"})</Label><Input id="monthly-limit" inputMode="decimal" value={limit} onChange={event=>setLimit(event.target.value)} required/></div><Button disabled={pending||!buyerId||!currency}>Save allowance</Button></form>}
-    <Table><TableHeader><TableRow><TableHead>Buyer</TableHead><TableHead>Monthly limit</TableHead><TableHead>Currency</TableHead></TableRow></TableHeader><TableBody>{policies.map(policy=><TableRow key={policy.id}><TableCell>{name(policy.buyer_id)}</TableCell><TableCell>{policy.limit}</TableCell><TableCell>{policy.currency_code.toUpperCase()}</TableCell></TableRow>)}</TableBody></Table>{!policies.length&&<p className="text-sm text-muted-foreground">No custom allowances. Employees require approval for every order.</p>}
+   <Card><CardHeader><CardTitle>Monthly purchasing authority</CardTitle><CardDescription>Member allowance per Company, currency and UTC calendar month. Zero requires approval for every order. Company Admins have unlimited authority.</CardDescription></CardHeader><CardContent className="space-y-5">
+    {admin&&<form className="flex flex-wrap items-end gap-3" onSubmit={event=>{event.preventDefault();void act(async()=>{await demo.approvalAction("setPolicy",{buyerId,currencyCode:currency,limit});toast.success("Monthly purchasing authority saved.")})}}><div className="min-w-52 space-y-2"><Label>Member</Label><Select value={buyerId} onValueChange={setBuyerId}><SelectTrigger aria-label="Member allowance"><SelectValue placeholder="Choose an Member"/></SelectTrigger><SelectContent>{demo.team.filter(member=>member.role==="employee").map(member=><SelectItem key={member.id} value={member.id}>{member.name||"Member"}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label htmlFor="monthly-limit">Monthly limit ({currency.toUpperCase()||"currency unavailable"})</Label><Input id="monthly-limit" inputMode="decimal" value={limit} onChange={event=>setLimit(event.target.value)} required/></div><Button disabled={pending||!buyerId||!currency}>Save allowance</Button></form>}
+    <Table><TableHeader><TableRow><TableHead>Buyer</TableHead><TableHead>Monthly limit</TableHead><TableHead>Currency</TableHead></TableRow></TableHeader><TableBody>{policies.map(policy=><TableRow key={policy.id}><TableCell>{name(policy.buyer_id)}</TableCell><TableCell>{policy.limit}</TableCell><TableCell>{policy.currency_code.toUpperCase()}</TableCell></TableRow>)}</TableBody></Table>{!policies.length&&<p className="text-sm text-muted-foreground">No custom allowances. Members require approval for every order.</p>}
     {policyCount>20&&<div className="flex gap-2"><Button variant="outline" disabled={!policyOffset} onClick={()=>setPolicyOffset(value=>Math.max(0,value-20))}>Previous allowances</Button><Button variant="outline" disabled={policyOffset+20>=policyCount} onClick={()=>setPolicyOffset(value=>value+20)}>Next allowances</Button></div>}
    </CardContent></Card>
   </>}

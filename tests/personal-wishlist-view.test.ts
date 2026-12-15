@@ -1,14 +1,13 @@
 import assert from "node:assert/strict"
-import {readFileSync,existsSync} from "node:fs"
+import {readFileSync, existsSync} from "node:fs"
 import {createRequire} from "node:module"
-import {resolve,dirname} from "node:path"
-import {fileURLToPath,pathToFileURL} from "node:url"
+import {resolve, dirname} from "node:path"
+import {fileURLToPath, pathToFileURL} from "node:url"
 import vm from "node:vm"
 import ts from "typescript"
-import {createElement,type ComponentType} from "react"
+import {createElement, type ComponentType} from "react"
 import {renderToStaticMarkup} from "react-dom/server"
 import {test} from "node:test"
-
 // Render the real retail and shadcn components. Only the public view-model
 // boundary is supplied here; this is not connected/native acceptance evidence.
 const product={id:"product_private",name:"Everyday Tee",image:"/media/tee.jpg",collection:"Essentials",category:"Tops",color:"Black",price:39,tradePrice:26,description:"Cotton tee",variants:[{id:"variant_private",size:"Medium",sku:"TEE-M",price:39,options:[]}]}
@@ -21,8 +20,8 @@ function render(props:Record<string,unknown>,products:unknown[]=[product]){
   const nativeRequire=createRequire(pathToFileURL(file))
   const require=(id:string)=>{
    if(id==="@/lib/demo-store")return {useDemo:()=>model}
-   if(id.startsWith("@/")||id.startsWith(".")){
-    const base=id.startsWith("@/")?resolve(src,id.slice(2)):resolve(dirname(file),id)
+   if(id.startsWith("@/")||id.startsWith("@manta/")||id.startsWith(".")){
+    const base=id.startsWith("@manta/")?resolve(src,"../.manta/generated",id.slice(7)):id.startsWith("@/")?resolve(src,id.slice(2)):resolve(dirname(file),id)
     const target=[base,base+".tsx",base+".ts",resolve(base,"index.tsx"),resolve(base,"index.ts")].find(candidate=>existsSync(candidate)&&/\.(?:tsx?|mjs|js)$/.test(candidate))
     if(target&&/\.tsx?$/.test(target))return load(target)
    }

@@ -7,12 +7,12 @@ import {readDraftAuthority} from "../src/lib/draft-authority-read.ts"
 const target={scope:"company_a",draftOrderId:"order_a",revision:1,propositionId:"prop_a",acceptanceId:"acceptance_a"}
 const status={approval_required:true,can_place:false,request:null}
 const conflict=()=>Object.assign(new Error("The request conflicted with another request."),{status:409})
-const source=readFileSync(new URL("../src/lib/demo-store.tsx",import.meta.url),"utf8")
+const source=readFileSync(new URL("../src/features/approvals/actions.ts",import.meta.url),"utf8")
 const start=source.indexOf("approvalAction:async("),end=source.indexOf("\n    requestApproval:",start)
 assert(start>=0&&end>start)
 const program=stripTypeScriptTypes("({"+source.slice(start,end)+"})")
 function transport(fetcher:(url:string,init:RequestInit)=>Promise<Response>,scope={current:"company_a"}){
- return runInNewContext(program,{scopeRef:scope,fetch:fetcher,Error}).approvalAction as (operation:string,values:Record<string,unknown>,context?:{signal?:AbortSignal;expectedScope?:string})=>Promise<Record<string,unknown>>
+ return runInNewContext(program,{getScope:()=>scope.current,fetch:fetcher,Error}).approvalAction as (operation:string,values:Record<string,unknown>,context?:{signal?:AbortSignal;expectedScope?:string})=>Promise<Record<string,unknown>>
 }
 test("Draft authority HTTP status survives the actual approval transport",async()=>{
  let calls=0

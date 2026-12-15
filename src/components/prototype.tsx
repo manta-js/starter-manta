@@ -1,39 +1,22 @@
 "use client"
 
-import {ApprovalsPage,ApprovalLanding} from "./approvals"
-import {ListsPage} from "./lists"
-import { Suspense } from "react"
-import { usePathname } from "next/navigation"
-import { PrivateTokenCapture } from "@/hooks/use-private-token"
-import { useDemo } from "@/lib/demo-store"
-import { canShop } from "@/lib/commerce"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
-import { BusinessShell, StoreShell } from "./shells"
-import { Overlays } from "./overlays"
-import {
-  AddressPage,
-  CommercialPage,
-  CompanyAccount,
-  OrdersPage,
-  PersonalAccount,
-  ReorderPage,
-  TeamPage,
-} from "./accounts"
-import { CatalogPage, CheckoutPage, HomePage, OrderDetailPage, ProductPage } from "./storefront"
-import {
-  AboutPage,
-  HelpPage,
-  JournalPage,
-  LegalPage,
-  LoginPage,
-  NotFoundPage,
-  RegisterPage,
-  BusinessInvitationPage,
-  PasswordRecoveryPage,
-} from "./content"
-import { EmptyPanel } from "./shared"
-
+import {QuotationPage, SalesProposalsPage, ApprovalsPage, ApprovalLanding} from "@manta/features.client"
+import {ListsPage} from "@manta/features.client"
+import {Suspense} from "react"
+import {usePathname} from "next/navigation"
+import {PrivateTokenCapture} from "@/hooks/use-private-token"
+import {useDemo} from "@/lib/demo-store"
+import {canShop} from "@/lib/commerce"
+import {Button} from "@/components/ui/button"
+import {Skeleton} from "@/components/ui/skeleton"
+import {StoreShell} from "./shells"
+import {BusinessShell, CompanyAccount, OrdersPage, ReorderPage, TeamPage, BusinessInvitationPage, BusinessRegistrationPage} from "@manta/features.client"
+import {Overlays} from "./overlays"
+import {AddressPage, PersonalAccount} from "./accounts"
+import {CatalogPage, CheckoutPage, HomePage, OrderDetailPage, ProductPage} from "./storefront"
+import {AboutPage, HelpPage, JournalPage, LegalPage, LoginPage, NotFoundPage, RegisterPage, PasswordRecoveryPage} from "./content"
+import {composition} from "@manta/manifest"
+import {EmptyPanel} from "./shared"
 function Boot() {
   return (
     <div
@@ -55,7 +38,7 @@ function Router() {
   if (!demo.ready) return demo.error ? <div className="page-width py-12"><EmptyPanel title="Store unavailable." description={demo.error} /><div className="mt-4 flex gap-3"><Button onClick={() => demo.refresh()} disabled={demo.busy}>Try again</Button><Button variant="outline" onClick={() => demo.go("/account")}>Return to personal account</Button></div></div> : <Boot />
   const businessPath = path.startsWith("/business/")
   const segments = path.split("/").filter(Boolean)
-  const unknownCompany = businessPath && !demo.companyById(segments[1] ?? "")
+  const unknownCompany = businessPath && demo.mode!=="b2c" && !demo.companyById(segments[1] ?? "")
   const business = businessPath && demo.signedIn && demo.mode !== "b2c" && !unknownCompany
   const section = businessPath ? (segments[2] ?? "catalog") : (segments[0] ?? "home")
   const productId = businessPath ? segments[3] : segments[1]
@@ -70,15 +53,7 @@ function Router() {
         action="Back to your account"
       />
     )
-  else if (businessPath && demo.mode === "b2c")
-    content = (
-      <EmptyPanel
-        title="Business workspaces are not enabled."
-        description="This profile supports personal shopping only."
-        href="/account"
-        action="Your account"
-      />
-    )
+  else if (businessPath && demo.mode === "b2c") content=<NotFoundPage />
   else if (businessPath && !demo.signedIn) content = <LoginPage />
   else if (!businessPath && demo.mode === "b2b" && commerce)
     content = demo.signedIn ? <PersonalAccount /> : <LoginPage />
@@ -107,14 +82,14 @@ function Router() {
   else if (section === "login") content = demo.signedIn ? <PersonalAccount /> : <LoginPage />
   else if (section === "register" && demo.mode !== "b2b") content = <RegisterPage />
   else if (section === "business-invitation" && demo.mode !== "b2c") content = <BusinessInvitationPage />
-  else if (section === "business-approvals" && demo.mode !== "b2c") content = <ApprovalLanding/>
-  else if (business && section === "approvals") content = <ApprovalsPage key={demo.scope}/>
-  else if (section === "business-access" && demo.mode !== "b2c") content = <RegisterPage business />
-  else if (section === "lists" || section === "wishlist" || (business && section === "product-lists")) content = <ListsPage key={`${demo.scope}-${section}-${productId||"index"}`} id={productId} templatesPage={section==="product-lists"} />
+  else if (composition.plugins.includes("approvals" as never) && section === "business-approvals" && demo.mode !== "b2c") content = <ApprovalLanding/>
+  else if (composition.plugins.includes("approvals" as never) && business && section === "approvals") content = <ApprovalsPage key={demo.scope}/>
+  else if (section === "business-access" && demo.mode !== "b2c") content = <BusinessRegistrationPage business />
+  else if (composition.plugins.includes("lists" as never) && ((business && section === "lists" && composition.lists.company) || (!business && section === "wishlist" && composition.lists.personal) || (business && section === "product-lists" && composition.lists.templates))) content = <ListsPage key={`${demo.scope}-${section}-${productId||"index"}`} id={productId} templatesPage={section==="product-lists"} />
   else if (business && section === "settings") content = <CompanyAccount />
   else if (business && section === "reorder") content = <ReorderPage key={demo.company?.id} />
-  else if (business && section === "quotes") content = <CommercialPage kind="quote" />
-  else if (business && section === "proposals") content = <CommercialPage kind="proposal" />
+  else if (composition.plugins.includes("quotation" as never) && business && section === "quotes") content = <QuotationPage />
+  else if (composition.plugins.includes("sales-proposals" as never) && business && section === "proposals") content = <SalesProposalsPage />
   else if (business && section === "team") content = <TeamPage key={demo.company?.id} />
   else if (business && section === "addresses") content = <AddressPage />
   else if (section === "journal") content = <JournalPage storyId={segments[1]} />

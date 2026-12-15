@@ -2,32 +2,22 @@
 
 import Link from "next/link"
 import Image from "next/image"
-import { useState, type ComponentProps, type ReactNode } from "react"
-import { ArrowRight, ArrowUpRight, Box, Info, Minus, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Skeleton } from "@/components/ui/skeleton"
-import { useDemo } from "@/lib/demo-store"
-import {SaveToList} from "./lists"
-import {variantQuantityState} from "@/lib/commerce"
-import { money, type Product } from "@/lib/data"
-import { cn } from "@/lib/utils"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-
+import {useState, type ComponentProps, type ReactNode} from "react"
+import {ArrowRight, ArrowUpRight, Box, Info, Minus, Plus} from "lucide-react"
+import {Button} from "@/components/ui/button"
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
+import {Badge} from "@/components/ui/badge"
+import {Input} from "@/components/ui/input"
+import {Label} from "@/components/ui/label"
+import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert"
+import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog"
+import {Skeleton} from "@/components/ui/skeleton"
+import {useDemo} from "@/lib/demo-store"
+import {SaveToList} from "@manta/features.client"
+import {variantQuantityState} from "@manta/features.client"
+import {money, type Product} from "@/lib/data"
+import {cn} from "@/lib/utils"
+import {ToggleGroup, ToggleGroupItem} from "@/components/ui/toggle-group"
 export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link
@@ -304,78 +294,6 @@ export function VariantSelector({product,value,onValueChange,disabled=false}:{pr
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  )
-}
-export function QuoteRequest() {
-  const demo = useDemo()
-  const [open, setOpen] = useState(false)
-  const [formError, setFormError] = useState("")
-  if (!demo.business || !demo.quotation || !demo.quoteRequests) return null
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="w-full"
-          disabled={demo.busy || !demo.count}
-        >
-          Request a quote
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Request a quote</DialogTitle>
-          <DialogDescription>
-            {demo.company?.name} ·{" "}
-            Your current business cart
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          className="grid gap-5"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            setFormError("")
-            const f = new FormData(e.currentTarget)
-            try { await demo.requestQuote(
-              String(f.get("title")).trim(),
-              String(f.get("message")).trim()
-            )
-            setOpen(false)
-            } catch (error) { setFormError(error instanceof Error ? error.message : "Unable to send your request.") }
-          }}
-        >
-          <Field
-            label="Request title"
-            id="quote-title"
-            name="title"
-            required
-            maxLength={120}
-            placeholder="Essentials for our team"
-          />
-          <div className="grid gap-2">
-            <Label htmlFor="quote-message">What do you need?</Label>
-            <Textarea
-              id="quote-message"
-              name="message"
-              required
-              rows={4}
-              maxLength={2000}
-              placeholder="Tell us the quantities, sizes and delivery dates you need."
-            />
-          </div>
-          {formError && <Notice title="Request not sent">{formError}</Notice>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={demo.busy || !demo.count}>
-              Send request
-              <ArrowRight />
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
 export function AccountTemplateState({ children }: { children: ReactNode }) {

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
-import { getConfig, getPublicConfig } from "./config.ts"
-
+import {test} from "node:test"
+import {getConfig, getPublicConfig} from "./config.ts"
 const standard = {
   MEDUSA_BACKEND_URL: "https://medusa.example",
   NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: "pk_native",
@@ -34,13 +33,10 @@ test("native Medusa configuration defaults to B2C and keeps theme secrets server
   })
 })
 
-test("the public contract contains only the configured mode", () => {
-  for (const mode of ["b2c", "mixed", "b2b"]) {
-    withEnvironment({ ...standard, MANTA_COMMERCE_MODE: mode, MANTA_DEPLOYMENT_B2C: "invalid-unused-link" }, () => {
-      assert.deepEqual(getPublicConfig(), { mode })
-    })
-  }
-  withEnvironment({ MANTA_COMMERCE_MODE: "retail" }, () => assert.throws(getPublicConfig, /Invalid MANTA_COMMERCE_MODE/))
+test("the public contract is fixed by the build and ignores composition environment variables", () => {
+  const built=getPublicConfig()
+  for(const mode of ["b2c","mixed","b2b","retail"]){withEnvironment({...standard,MANTA_COMMERCE_MODE:mode,MANTA_DEPLOYMENT_B2C:"invalid-unused-link"},()=>assert.deepEqual(getPublicConfig(),built))}
+  assert.deepEqual(Object.keys(built),["mode"])
 })
 
 test("missing connection values name the required variables", () => {

@@ -1,39 +1,18 @@
 "use client"
-
-import { useState } from "react"
-import { useProductSearch } from "@/hooks/use-product-search"
-import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react"
-import { useDemo } from "@/lib/demo-store"
-import { money } from "@/lib/data"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
-import { Toaster } from "@/components/ui/sonner"
-import { EmptyPanel, ProductPhoto, Quantity, QuoteRequest, Notice } from "./shared"
-import { CartRecoveryWidget } from "./recovery"
-
+import {WorkspaceDialog} from "@manta/features.client"
+import {QuoteRequest} from "@manta/features.client"
+import {useState} from "react"
+import {useProductSearch} from "@/hooks/use-product-search"
+import {ArrowRight, ShoppingBag, Trash2} from "lucide-react"
+import {useDemo} from "@/lib/demo-store"
+import {money} from "@/lib/data"
+import {Button} from "@/components/ui/button"
+import {Badge} from "@/components/ui/badge"
+import {Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle} from "@/components/ui/sheet"
+import {CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList} from "@/components/ui/command"
+import {Toaster} from "@/components/ui/sonner"
+import {EmptyPanel, ProductPhoto, Quantity, Notice} from "./shared"
+import {CartRecoveryWidget} from "@manta/features.client"
 export function Overlays() {
   const demo = useDemo()
   const [searchQuery, setSearchQuery] = useState("")
@@ -156,38 +135,7 @@ export function Overlays() {
           </CommandGroup>
         </CommandList>
       </CommandDialog>
-      <Dialog open={demo.workspaceOpen} onOpenChange={demo.setWorkspaceOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Open business workspace</DialogTitle>
-            <DialogDescription>
-              Choose the company you want to buy for. Its cart and order history stay separate.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 py-2">
-            {!demo.companies.length && <p className="text-sm text-muted-foreground">No approved company workspace is available for this account.</p>}
-            {demo.companies.map((company) => (
-              <Button
-                key={company.id}
-                variant="outline"
-                className="h-auto justify-start gap-4 px-4 py-4 text-left"
-                onClick={() => demo.switchCompany(company.id)}
-              >
-                <Badge variant="secondary" className="size-10 justify-center rounded-md">
-                  {company.initials}
-                </Badge>
-                <span className="flex-1">
-                  <span className="block text-sm font-medium">{company.name}</span>
-                  <span className="block text-xs leading-5 font-normal text-muted-foreground">
-                    Authorized workspace
-                  </span>
-                </span>
-                <ArrowRight className="size-4" />
-              </Button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <WorkspaceDialog />
     </>
   )
 }

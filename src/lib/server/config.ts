@@ -1,9 +1,7 @@
-import type { PublicConfig } from "../connected-contract"
-
+import {composition} from "../../../.manta/generated/manifest.ts"
+import type {PublicConfig} from "../connected-contract"
 export function getPublicConfig(): PublicConfig {
-  const mode = process.env.MANTA_COMMERCE_MODE || "b2c"
-  if (mode !== "b2c" && mode !== "mixed" && mode !== "b2b") throw new Error("Invalid MANTA_COMMERCE_MODE")
-  return { mode }
+  return { mode: composition.commerceMode }
 }
 
 export function getConfig() {

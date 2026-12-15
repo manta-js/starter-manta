@@ -14,7 +14,7 @@ Built with Next.js, TypeScript, Tailwind CSS 4 and shadcn/ui. Connect it to any 
 | `mixed` | Medusa 2 + Manta | Retail storefront and separate company workspaces. |
 | `b2b` | Medusa 2 + Manta | Private company shopping after sign-in. |
 
-Set `MANTA_COMMERCE_MODE` on the server. B2C is the default. Manta is the name of the theme; using its retail storefront does not require the Manta backend extensions. The business features below require Manta Core and its matching backend integration.
+Set `commerceMode` in `storefront.config.mjs`, then rebuild. B2C is the standalone default. Manta is the name of the theme; using its retail storefront does not require the Manta backend extensions. The business features below require Manta Core and its matching backend integration.
 
 ## Retail storefront
 
@@ -83,14 +83,13 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_your_medusa_publishable_key
 MEDUSA_REGION_ID=reg_your_region
 MEDUSA_SALES_CHANNEL_ID=sc_your_sales_channel
 
-MANTA_COMMERCE_MODE=b2c
 MANTA_COOKIE_SECRET=replace-with-a-random-secret-at-least-32-characters-long
 MANTA_COOKIE_SECURE=false
 ```
 
 The **Medusa variables** select the backend, Store API key, pricing region and sales channel. Use the same names whether the backend runs plain Medusa or Manta. Your backend must have products priced for that region/channel and delivery options configured.
 
-The **Manta variables** configure the theme's mode and signed session cookies. They do not install or activate a backend plugin. Generate the cookie secret locally:
+The **Manta variables** configure signed session cookies and infrastructure; commerce composition belongs to `storefront.config.mjs`. They do not install or activate a backend plugin. Generate the cookie secret locally:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
@@ -145,7 +144,7 @@ This is a Core backend setting, independent of the storefront's `MEDUSA_BACKEND_
 
 ### Optional commerce extensions
 
-Backend capabilities report installed/read/new-use state separately. Missing Purchase Rules, Company Credit or Bank Transfer plugins do not add mandatory frontend dependencies. Disabled creation keeps authorized historical records visible. An outage in an installed extension remains an actionable error.
+The local build selects its plugin adapters. Match that explicit selection with the plugins registered in the backend. A selected plugin missing from the backend produces an explicit error on its journey. Native stock, access, payment availability and Bank operational settings remain backend checks.
 
 Company product minimums are read for the displayed product and aggregate variants already in the cart. Checkout also displays the server's merchandise minimum evaluation. The server revalidates every purchase; the browser display is not permission. Multi-line Company additions use the candidate Core's atomic `{items:[...]}` route; single additions keep the compatible `{variant_id,quantity}` form.
 
@@ -157,15 +156,15 @@ All commerce operations go through explicit same-origin BFF actions with httpOnl
 
 ## Company roles, saved lists and purchase approvals
 
-The Extensions V2 candidate uses Core 1.2 and discovers optional plugins from the backend. Install and register Lists or Approvals on that backend to expose their screens; the storefront does not grant capabilities on its own. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
+Select Lists or Approvals explicitly in `storefront.config.mjs`, rebuild, and register the matching plugins in the backend. The CLI launch selection omits Approvals and Purchase Rules. The storefront never grants backend permissions. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
 
-A Buyer has a separate role in each company. Company Admins manage the team and can place orders. Employees prepare purchases, use shared lists and negotiate offers. Their ability to place an order is decided by Core and, when installed, Approvals. A role in one company does not grant access to another. Inviting a person does not create active company access before that person accepts the invitation.
+A Buyer has a separate role in each company. Company Admins manage the team and can place orders. Members prepare purchases, use shared lists and negotiate offers. Their ability to place an order is decided by Core and, when installed, Approvals. A role in one company does not grant access to another. Inviting a person does not create active company access before that person accepts the invitation.
 
 Saved lists support multiple personal lists in mixed commerce, shared company lists and published merchant templates. The Lists settings independently enable these uses. A template can be added directly to the current cart or copied into an independent list. Adding selected lines or the whole list resolves current prices, stock and purchase rules on the backend; the list does not reserve stock or freeze prices.
 
 Purchase quantities use the variant's multiple. A variant sold in twos can be ordered as 2, 4 or 6 units; one red variant and one blue variant do not form a lot of two. Prices and stock remain expressed per unit.
 
-Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Employee allowance zero requires approval for every order, including a free one. A different active Company Admin reviews the purchase snapshot; approving it does not place or pay an order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
+Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Member allowance zero requires approval for every order, including a free one. A different active Company Admin reviews the purchase snapshot; approving it does not place or pay an order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
 
 Commercial acceptance of an offer is separate from placing its order. Accepting records the published revision and buyer without creating or funding an order. Placing the accepted native Draft then applies the same roles and approval budget used by company carts. A changed or expired offer must be reviewed again.
 
@@ -176,3 +175,23 @@ MANTA_APPROVALS_STOREFRONT_URL=https://your-storefront.example/business-approval
 ```
 
 This URL contains no credential and is not a storefront `NEXT_PUBLIC` setting. Notification submission uses the backend's configured Medusa notification provider. A recorded submission is not proof of inbox delivery. The landing page asks the recipient to sign in and checks their current company access; an email link does not grant company membership or permission to approve their own request.
+
+### Build-time commerce configuration
+
+Edit `storefront.config.mjs` to choose `commerceMode` (`b2c`, `b2b`, `mixed`) and the explicit `plugins` list, then rebuild and redeploy. The standalone default is native Medusa B2C with no plugins. Known plugins are `quotation`, `sales-proposals`, `company-credit`, `lists`, `sales-representative`, `bank-transfer`, `documents`, `approvals` and `purchase-rules`. The CLI launch selection excludes the last two. Lists accepts `lists: { personal: true, company: true, templates: true }`. This public file must not contain secrets. Configure matching plugins in the backend's `medusa-config.ts`; backend identity, company access and payment checks remain authoritative.
+
+The build generates `.manta/generated/` locally. `MANTA_COMMERCE_MODE` and backend capability discovery do not select this build's composition.
+
+For example, the CLI launch configuration uses an explicit seven-plugin selection:
+
+```js
+const config = {
+  commerceMode: "mixed",
+  plugins: ["quotation", "sales-proposals", "company-credit", "lists",
+    "sales-representative", "bank-transfer", "documents"],
+  lists: { personal: true, company: true, templates: true },
+}
+export default config
+```
+
+To remove Quotation, remove `"quotation"` from this list and rebuild. Sales Proposals retains the shared agreement and Draft engine. Restore the identifier and rebuild to restore the Quotation journey. Changing environment variables or backend settings does not change an already-built storefront.
