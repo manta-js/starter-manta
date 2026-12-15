@@ -10,6 +10,7 @@ import {
   ChevronDown,
   FileText,
   Handshake,
+  Heart,
   LogOut,
   MapPin,
   Menu,
@@ -297,6 +298,7 @@ export function StoreHeader({ identityOnly = false }: { identityOnly?: boolean }
                 <UserRound className="size-5" />
               </Link>
             </Button>
+            {!identityOnly && demo.mode!=="b2b" && demo.extensions.listSettings?.enabled && demo.extensions.listSettings.personal_enabled && <Button asChild variant="ghost" size="icon"><Link href={demo.signedIn?"/wishlist":"/login"} aria-label="Your wishlist"><Heart className="size-5"/></Link></Button>}
             {!identityOnly && demo.mode !== "b2b" && <CartButton />}
           </div>
         </div>
@@ -456,7 +458,8 @@ function WorkspaceNavigation() {
   const links = [
     { path: "/catalog", label: "Catalog", icon: Package },
     { path: "/reorder", label: "Reorder", icon: Repeat2 },
-    ...(demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&(demo.extensions.listSettings.company_enabled||demo.extensions.listSettings.templates_enabled)?[{path:"/lists",label:"Lists",icon:FileText}]:[]),
+    ...(demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&demo.extensions.listSettings.company_enabled?[{path:"/lists",label:"Company lists",icon:FileText}]:[]),
+    ...(demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&demo.extensions.listSettings.templates_enabled?[{path:"/product-lists",label:"Product lists",icon:FileText}]:[]),
     { path: "/orders", label: "Orders", icon: Package },
     ...(demo.quotation ? [{ path: "/quotes", label: "Quotes", icon: FileText }] : []),
     ...(demo.salesProposals ? [{ path: "/proposals", label: "Proposals", icon: Handshake }] : []),

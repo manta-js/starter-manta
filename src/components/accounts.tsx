@@ -56,6 +56,7 @@ import {
   PageHeader,
   ProductPhoto,
   QuoteRequest,
+  Quantity,
   Status,
 } from "./shared"
 
@@ -241,7 +242,7 @@ export function PersonalAccount({ section = "overview" }: { section?: string }) 
           ) : undefined
         }
       />
-      {demo.mode!=="b2b"&&demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&(demo.extensions.listSettings.personal_enabled||demo.extensions.listSettings.templates_enabled)&&<div className="mb-6"><Button asChild variant="outline"><Link href="/lists">Personal lists and merchant templates</Link></Button></div>}
+      {demo.mode!=="b2b"&&demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&demo.extensions.listSettings.personal_enabled&&<div className="mb-6"><Button asChild variant="outline"><Link href="/wishlist">Wishlist</Link></Button></div>}
       {demo.admissions.length > 0 && <Card className="mb-6 max-w-3xl shadow-none"><CardHeader><CardTitle className="text-base">Business access requests</CardTitle><CardDescription>Refresh your account to check for updates. Approved requests may require accepting the merchant invitation.</CardDescription></CardHeader><CardContent className="space-y-4">{demo.admissions.map(request=><div key={request.id} className="space-y-1"><p className="text-sm font-medium">{request.name} · {request.status}</p>{request.reason && <p className="text-sm text-muted-foreground">{request.reason}</p>}</div>)}<Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>demo.refresh()}>Refresh status</Button></CardContent></Card>}
       {identity ? (
         <div className="max-w-3xl space-y-8">
@@ -592,7 +593,7 @@ export function ReorderPage() {
           variants[id] ??
           defaultVariant(id)
         }
-        onValueChange={(value) => setVariants((s) => ({ ...s, [id]: value }))}
+        onValueChange={(value) => {setVariants((s) => ({ ...s, [id]: value }));setQuantities(previous=>({...previous,[id]:"0"}))}}
       >
         <SelectTrigger aria-label={`Variant for ${demo.productById(id)?.name}`} className="h-auto min-h-9 w-56 max-w-full whitespace-normal text-left [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words">
           <SelectValue placeholder="Choose variant" />
@@ -609,21 +610,8 @@ export function ReorderPage() {
         <Label htmlFor={`reorder-${layout}-${id}`} className="sr-only">
           Quantity for {demo.productById(id)?.name}
         </Label>
-        <Input
-          id={`reorder-${layout}-${id}`}
-          type="number"
-          disabled={demo.busy || demo.recovery.pending}
-          min="0"
-          max="10000"
-          step={demo.productById(id)?.variants?.find(variant=>variant.id===(variants[id]??defaultVariant(id)))?.quantityMultiple??1}
-          inputMode="numeric"
-          value={quantities[id] ?? "0"}
-          onChange={(e) => {
-            setQuantities((s) => ({ ...s, [id]: e.target.value }))
-            setError("")
-          }}
-          className="w-20 text-center"
-        />
+        <Quantity label={`${demo.productById(id)?.name??id} ${layout}`} quantity={Number(quantities[id]??0)} min={0} max={10000} step={demo.productById(id)?.variants?.find(variant=>variant.id===(variants[id]??defaultVariant(id)))?.quantityMultiple??1} disabled={demo.busy||demo.recovery.pending} onChange={value=>{setQuantities(previous=>({...previous,[id]:String(value)}));setError("")}}/>
+
       </div>
     </div>
   )

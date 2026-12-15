@@ -204,9 +204,9 @@ function useDemoValue(config: PublicCommerceConfig) {
     if (!orderId) throw new Error("The order confirmation is not available. Refresh before trying again.")
     go(`/orders/${encodeURIComponent(orderId)}`)
   }
-  const requestQuote = async (title: string, message: string, lines?: CartLine[]) => {
+  const requestQuote = async (title: string, message: string) => {
     const requestedScope = scopeRef.current
-    await mutate("requestQuote", { title, message, ...(lines ? { lines } : {}) })
+    await mutate("requestQuote", { title, message })
     if (requestedScope !== scopeRef.current) return
     go(href("/quotes"))
     toast.success("Your quote request has been recorded by Medusa.")

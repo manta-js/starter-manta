@@ -12,6 +12,7 @@ export function listRequest(scope:string,operation:string,input:Input={}):Reques
  const write=(path:string,method:"POST"|"DELETE",body?:Input):Request=>({path,method,...(body?{body}:{}),...(personal?{query}: {})})
  switch(operation){
   case "index":case "templates":{
+   if(personal&&operation==="templates")throw new Error("Product lists are available only in a company workspace")
    const offset=input.offset??0
    if(!Number.isSafeInteger(offset)||Number(offset)<0||Number(offset)>100000)throw new Error("Invalid list page")
    return {path:`${base}/${operation==="index"?"lists":"list-templates"}`,method:"GET",query:{...query,limit:20,offset:Number(offset)}}

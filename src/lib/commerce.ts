@@ -24,6 +24,5 @@ export function variantQuantityState(variantId:string,rule:number|undefined,line
   const multiple=rule??1
   if(!Number.isSafeInteger(multiple)||multiple<1)throw new Error("Invalid quantity multiple")
   const already=lines.filter(line=>line.variantId===variantId).reduce((sum,line)=>sum+line.quantity,0)
-  const remainder=already%multiple
-  return {multiple,already,initialQuantity:remainder===0?multiple:multiple-remainder,canAdd:Number.isSafeInteger(requested)&&requested>0&&requested<=10000&&(already+requested)%multiple===0}
+  return {multiple,already,initialQuantity:multiple,canAdd:Number.isSafeInteger(requested)&&requested>0&&requested<=10000&&requested%multiple===0&&(already+requested)%multiple===0}
 }

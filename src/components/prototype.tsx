@@ -110,7 +110,7 @@ function Router() {
   else if (section === "business-approvals" && demo.mode !== "b2c") content = <ApprovalLanding/>
   else if (business && section === "approvals") content = <ApprovalsPage key={demo.scope}/>
   else if (section === "business-access" && demo.mode !== "b2c") content = <RegisterPage business />
-  else if (section === "lists") content = <ListsPage key={`${demo.scope}-${productId||"index"}`} id={productId} />
+  else if (section === "lists" || section === "wishlist" || (business && section === "product-lists")) content = <ListsPage key={`${demo.scope}-${section}-${productId||"index"}`} id={productId} templatesPage={section==="product-lists"} />
   else if (business && section === "settings") content = <CompanyAccount />
   else if (business && section === "reorder") content = <ReorderPage key={demo.company?.id} />
   else if (business && section === "quotes") content = <CommercialPage kind="quote" />

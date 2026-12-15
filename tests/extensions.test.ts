@@ -160,9 +160,9 @@ test('zero-due credit checkout does not require or fabricate a payment method',a
 test('variant lots keep sibling variants independent and evaluate the final quantity',async()=>{
  const {variantQuantityState}=await import('../src/lib/commerce.ts')
  const lines=[{productId:'product_a',variantId:'variant_a',size:'A',quantity:2},{productId:'product_a',variantId:'variant_b',size:'B',quantity:3}]
- assert.deepEqual(variantQuantityState('variant_a',6,lines,4),{multiple:6,already:2,initialQuantity:4,canAdd:true})
+ assert.deepEqual(variantQuantityState('variant_a',6,lines,4),{multiple:6,already:2,initialQuantity:6,canAdd:false})
  assert.equal(variantQuantityState('variant_a',6,lines,1).canAdd,false)
- assert.equal(variantQuantityState('variant_b',6,lines,3).canAdd,true)
+ assert.equal(variantQuantityState('variant_b',6,lines,3).canAdd,false)
  assert.equal(variantQuantityState('variant_c',2,lines,2).already,0)
  assert.equal(variantQuantityState('variant_a',32,[],64).canAdd,true)
  assert.equal(variantQuantityState('variant_a',32,[],33).canAdd,false)

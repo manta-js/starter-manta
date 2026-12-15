@@ -435,8 +435,8 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   }
   if(action==="requestQuote") {
     if(!business||!quoteRequests)throw new CommerceError("Quote requests are unavailable",403)
-    const cart=Array.isArray(input.lines)&&input.lines.length?await makeCart(false):await getCart();if(!cart)throw new CommerceError("Add products before requesting a quote")
-    if(Array.isArray(input.lines)&&input.lines.length)await addLines(cart,input.lines)
+    if(input.lines!==undefined)throw new CommerceError("Request a quote from the current business cart")
+    const cart=await getCart();if(!cart)throw new CommerceError("Add products before requesting a quote")
     const addresses=array((await companyApi(scope,"addresses",{limit:100})).addresses),address=addresses.find(a=>a.kind==="shipping")||addresses[0]
     if(!address)throw new CommerceError("Save a company delivery address before requesting a quote")
     const values={...mapAddress(address),address:address.address_1,email:customer?.email,name:[text(address.first_name),text(address.last_name)].join(" ").trim()||`${customer?.firstName} ${customer?.lastName}`,phone:text(address.phone)||customer?.phone}

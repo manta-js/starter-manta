@@ -51,7 +51,6 @@ import {
   ProductCard,
   ProductPhoto,
   Quantity,
-  QuoteRequest,
   Status,
   VariantSelector,
 } from "./shared"
@@ -373,7 +372,6 @@ export function ProductPage({ product }: { product: Product }) {
             </Button>
           </div>
           <SaveToList variantId={variantId} quantity={quantity}/>
-          <QuoteRequest product={product} size={variant?.size} quantity={quantity} />
           <Accordion type="multiple" defaultValue={["description"]}>
             <AccordionItem value="description">
               <AccordionTrigger>Description</AccordionTrigger>
