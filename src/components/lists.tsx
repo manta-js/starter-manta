@@ -13,6 +13,7 @@ import {Heart} from "lucide-react"
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from "@/components/ui/select"
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter} from "@/components/ui/dialog"
 import {EmptyPanel,PageHeader,Quantity} from "./shared"
+import {PersonalWishlists} from "./personal-wishlists"
 
 type Item={id:string;variant_id:string;quantity:number}
 type SavedList={id:string;title:string;scope:"personal"|"company"|"template";items?:Item[];updated_at?:string}
@@ -54,6 +55,7 @@ export function ListsPage({id,templatesPage=false}:{id?:string;templatesPage?:bo
  const refresh=()=>setEpoch(value=>value+1)
  const pageClassName=demo.business?"space-y-6":"page-width space-y-6 py-10 sm:py-12"
  if(!permitted)return <div className={pageClassName}><EmptyPanel title="Saved lists are unavailable." description="Sign in to a workspace with Lists enabled." /></div>
+ if(!demo.business&&!templatesPage)return <div className={pageClassName} data-testid="personal-wishlists"><PageHeader eyebrow="Your account" title={list?.title||"Wishlist"} description="Keep your favourites together. Choose a wishlist and pick up where you left off."/>{error&&<div role="alert" className="rounded-lg border p-4 text-sm">{error}<Button variant="link" onClick={refresh}>Try again</Button></div>}{loading?<p role="status" className="text-sm text-muted-foreground">Loading your wishlist…</p>:(id&&!list)||(error&&!list&&!rows.length)?null:<PersonalWishlists list={list} rows={rows} pending={pending} error={error} act={act} refresh={refresh}/>}{!id&&!loading&&!error&&count>20&&<div className="flex items-center justify-between gap-3 text-sm"><span>{count} wishlists</span><div className="flex gap-2"><Button variant="outline" disabled={offset===0||pending} onClick={()=>setOffset(value=>Math.max(0,value-20))}>Previous</Button><Button variant="outline" disabled={offset+20>=count||pending} onClick={()=>setOffset(value=>value+20)}>Next</Button></div></div>}</div>
  const editable=!!list&&list.scope!=="template"&&usage.owned
  const add=async(itemIds?:string[])=>{if(!list)return;await demo.addListToCart(list.id,itemIds)}
  return <div className={pageClassName} data-testid="saved-lists">
@@ -81,29 +83,84 @@ export function ListsPage({id,templatesPage=false}:{id?:string;templatesPage?:bo
 export function SaveToList({variantId,quantity}:{variantId:string;quantity:number}){
  const demo=useDemo(),usage=useListUsage(),api=useRef(demo.listAction)
  useEffect(()=>{api.current=demo.listAction},[demo.listAction])
+ const personal=!demo.business,actorId=demo.customer?.id??"",contextKey=`${actorId}:${demo.scope}`
+ const product=demo.products.find(product=>product.variants?.some(variant=>variant.id===variantId))
+ const variant=product?.variants?.find(variant=>variant.id===variantId)
  const [open,setOpen]=useState(false),[rows,setRows]=useState<SavedList[]>([]),[offset,setOffset]=useState(0),[count,setCount]=useState(0),[selected,setSelected]=useState("new"),[title,setTitle]=useState("")
+ const [loadedContext,setLoadedContext]=useState("")
+ const [selectedTitle,setSelectedTitle]=useState("")
+ const lastContext=useRef("")
+ const [confirmation,setConfirmation]=useState<{actor:string;scope:string;variant:string;title:string}|null>(null)
  const [loading,setLoading]=useState(false),[pending,setPending]=useState(false),[error,setError]=useState("")
+ const feedbackKey=personal&&actorId?`manta:wishlist-feedback:${actorId}:${variantId}`:""
+ const preferredKey=personal&&actorId?`manta:wishlist-preference:${actorId}`:""
+ const ready=loadedContext===contextKey&&!loading
+ const visibleRows=loadedContext===contextKey?rows:[]
+ const savedHere=confirmation?.actor===actorId&&confirmation.scope===demo.scope&&confirmation.variant===variantId
+ useEffect(()=>{
+  let canceled=false
+  if(!feedbackKey||!usage.owned)return
+  let previous:{listId?:string}|null=null
+  try{previous=JSON.parse(sessionStorage.getItem(feedbackKey)||"null")}catch{/* Storage is only a display hint, never permission. */}
+  if(!previous?.listId)return
+  api.current("detail",{listId:previous.listId}).then(value=>{
+   if(canceled)return
+   const list=value.list as SavedList
+   if(list?.scope==="personal"&&list.items?.some(item=>item.variant_id===variantId))setConfirmation({actor:actorId,scope:"personal",variant:variantId,title:list.title})
+   else try{sessionStorage.removeItem(feedbackKey)}catch{/* Optional feedback. */}
+  }).catch(()=>{if(!canceled){setConfirmation(null);try{sessionStorage.removeItem(feedbackKey)}catch{/* Optional feedback. */}}})
+  return()=>{canceled=true}
+ },[feedbackKey,usage.owned,actorId,variantId])
  useEffect(()=>{
   let canceled=false
   if(!open||!usage.owned)return
   const frame=window.requestAnimationFrame(()=>{
-  setLoading(true);setError("")
-  api.current("index",{offset}).then(value=>{if(canceled)return;if(!Array.isArray(value.lists)||!Number.isSafeInteger(value.count))throw new Error("Incomplete list page");setRows(value.lists as SavedList[]);setCount(Number(value.count))}).catch(failure=>{if(!canceled)setError(problem(failure))}).finally(()=>{if(!canceled)setLoading(false)})
+   setLoading(true);setError("");setLoadedContext("")
+   if(lastContext.current!==contextKey){setSelected("new");setSelectedTitle("");lastContext.current=contextKey}
+   api.current("index",{offset}).then(value=>{
+    if(canceled)return
+    if(!Array.isArray(value.lists)||!Number.isSafeInteger(value.count))throw new Error("Incomplete list page")
+    const next=value.lists as SavedList[]
+    setRows(next);setCount(Number(value.count));setLoadedContext(contextKey)
+    if(personal&&offset===0){
+     let preferred=""
+     try{preferred=preferredKey?sessionStorage.getItem(preferredKey)||"":""}catch{/* Optional preference. */}
+     const destination=next.find(row=>row.id===preferred)??next[0]
+     if(destination){setSelected(destination.id);setSelectedTitle(destination.title)}
+    }
+   }).catch(failure=>{if(!canceled)setError(problem(failure))}).finally(()=>{if(!canceled)setLoading(false)})
   })
   return()=>{canceled=true;window.cancelAnimationFrame(frame)}
- },[open,demo.scope,offset,usage.owned])
+ },[open,contextKey,offset,usage.owned,personal,preferredKey])
  if(!usage.owned||!variantId)return null
- return <Dialog open={open} onOpenChange={value=>{if(!pending)setOpen(value)}}><Button variant="outline" size={demo.business?"default":"icon"} aria-label={demo.business?"Save to list":"Add to wishlist"} disabled={demo.busy} onClick={()=>{setOpen(true);setOffset(0);setSelected("new");setError("")}}>{!demo.business&&<Heart className="size-4"/>}{demo.business?"Save to list":null}</Button><DialogContent><DialogHeader><DialogTitle>Save this variant</DialogTitle><DialogDescription>{quantity} units · {demo.business?demo.company?.name:"Personal account"}. Lists do not reserve stock or freeze prices.</DialogDescription></DialogHeader>
-  <form className="space-y-4" onSubmit={async event=>{event.preventDefault();if(pending)return;setPending(true);setError("");try{
-   let listId=selected
-   if(selected==="new"){const value=await demo.listAction("create",{title});const created=value.list as SavedList;if(!created?.id)throw new Error("List creation could not be confirmed. Refresh before trying again.");listId=created.id;setRows(previous=>[created,...previous]);setSelected(created.id)}
-   await demo.listAction("addItem",{listId,variantId,quantity});setOpen(false);toast.success("Variant saved to your list.")
-  }catch(failure){setError(problem(failure))}finally{setPending(false)}}}>
-   {error&&<p role="alert" className="text-sm">{error}</p>}
-   <div className="space-y-2"><Label>Destination list</Label><Select value={selected} onValueChange={setSelected} disabled={pending||loading}><SelectTrigger aria-label="Destination list"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="new">Create a new list</SelectItem>{rows.map(row=><SelectItem key={row.id} value={row.id}>{row.title}</SelectItem>)}</SelectContent></Select></div>
-   {selected==="new"&&<div className="space-y-2"><Label htmlFor="saved-list-title">List title</Label><Input id="saved-list-title" required value={title} maxLength={200} disabled={pending} onChange={event=>setTitle(event.target.value)}/></div>}
-   {count>20&&<div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={pending||loading||!offset} onClick={()=>setOffset(value=>Math.max(0,value-20))}>Previous lists</Button><Button type="button" size="sm" variant="outline" disabled={pending||loading||offset+20>=count} onClick={()=>setOffset(value=>value+20)}>Next lists</Button></div>}
-   <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={()=>setOpen(false)}>Cancel</Button><Button disabled={pending||loading||(selected==="new"&&!title.trim())}>{pending?"Saving…":"Save variant"}</Button></DialogFooter>
-  </form>
- </DialogContent></Dialog>
+ return <Dialog open={open} onOpenChange={value=>{if(!pending)setOpen(value)}}>
+  <Button variant="outline" size={demo.business?"default":"icon"} aria-label={demo.business?"Save to list":savedHere?`Saved to ${confirmation.title}`:"Add to wishlist"} title={personal&&savedHere?`Saved to ${confirmation.title}`:undefined} disabled={demo.busy} onClick={()=>{setOpen(true);setOffset(0);setSelected("new");setSelectedTitle("");setTitle("");setLoadedContext("");setError("")}}>{personal&&<Heart className={`size-4${savedHere?" fill-current":""}`}/>} {!personal?"Save to list":null}</Button>
+  <DialogContent><DialogHeader><DialogTitle>{personal?"Save to wishlist":"Save this variant"}</DialogTitle><DialogDescription>{personal?`${product?.name??"Your selection"}${variant?.size?` · ${variant.size}`:""} · ${quantity} ${quantity===1?"item":"items"}`:`${quantity} units · ${demo.company?.name}. Lists do not reserve stock or freeze prices.`}</DialogDescription></DialogHeader>
+   <form className="space-y-4" onSubmit={async event=>{
+    event.preventDefault();if(pending||!ready)return
+    setPending(true);setError("")
+    try{
+     let listId=selected,destination=visibleRows.find(row=>row.id===selected)?.title??selectedTitle
+     if(selected==="new"){
+      const value=await demo.listAction("create",{title});const created=value.list as SavedList
+      if(!created?.id)throw new Error("Your saved selection could not be confirmed. Refresh before trying again.")
+      listId=created.id;destination=created.title;setRows(previous=>[created,...previous]);setSelected(created.id);setSelectedTitle(created.title)
+     }
+     await demo.listAction("addItem",{listId,variantId,quantity})
+     if(personal){
+      setConfirmation({actor:actorId,scope:demo.scope,variant:variantId,title:destination})
+      try{if(feedbackKey)sessionStorage.setItem(feedbackKey,JSON.stringify({listId}));if(preferredKey)sessionStorage.setItem(preferredKey,listId)}catch{/* Saving does not require browser storage. */}
+     }
+     setOpen(false);toast.success(`Saved to “${destination}”.`)
+    }catch(failure){setError(problem(failure))}finally{setPending(false)}
+   }}>
+    {error&&<div role="alert" className="space-y-2 text-sm"><p>{error}</p>{personal&&selected!=="new"&&<Link className="underline" href={`/wishlist/${encodeURIComponent(selected)}`}>Open wishlist</Link>}</div>}
+    <div className="space-y-2"><Label>{personal?"Wishlist":"Destination list"}</Label><Select value={selected} onValueChange={value=>{setSelected(value);setSelectedTitle(visibleRows.find(row=>row.id===value)?.title??"")}} disabled={pending||!ready}><SelectTrigger aria-label={personal?"Wishlist":"Destination list"}><SelectValue>{!ready?"Loading…":undefined}</SelectValue></SelectTrigger><SelectContent><SelectItem value="new">{personal?"Create a wishlist":"Create a new list"}</SelectItem>{ready&&selected!=="new"&&selectedTitle&&!visibleRows.some(row=>row.id===selected)&&<SelectItem value={selected}>{selectedTitle}</SelectItem>}{visibleRows.map(row=><SelectItem key={row.id} value={row.id}>{row.title}</SelectItem>)}</SelectContent></Select></div>
+    {selected==="new"&&<div className="space-y-2"><Label htmlFor="saved-list-title">{personal?"Wishlist name":"List title"}</Label><Input id="saved-list-title" required value={title} maxLength={200} disabled={pending||!ready} onChange={event=>setTitle(event.target.value)}/></div>}
+    {!ready&&!error&&<p role="status" className="text-sm text-muted-foreground">{personal?"Loading your wishlists…":"Loading company lists…"}</p>}
+    {count>20&&<div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={pending||loading||!offset} onClick={()=>setOffset(value=>Math.max(0,value-20))}>Previous lists</Button><Button type="button" size="sm" variant="outline" disabled={pending||loading||offset+20>=count} onClick={()=>setOffset(value=>value+20)}>Next lists</Button></div>}
+    <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={()=>setOpen(false)}>Cancel</Button><Button disabled={pending||!ready||(selected==="new"&&!title.trim())}>{pending?"Saving…":personal?"Save to wishlist":"Save variant"}</Button></DialogFooter>
+   </form>
+  </DialogContent>
+ </Dialog>
 }
