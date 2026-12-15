@@ -1,4 +1,5 @@
 import {request} from "./protocol"
+import {parseOfferDelivery} from "./delivery"
 import type {ServerFeature} from "@/features/server-context"
 import {CommerceError, identifier} from "@/lib/server/commerce-guards"
 import {object, array, text, mapNegotiation} from "@/lib/server/mapping"
@@ -7,6 +8,13 @@ function assertOrigin(record:Record<string,unknown>,quotation:boolean,salesPropo
 export const feature:ServerFeature={request,id:"negotiation",
  async action(ctx){
  const {action,input,scope,business,companyApi,quotation,salesProposals}=ctx
+  if (["readOfferDelivery","setOfferDelivery"].includes(action)) {
+    if(!business||!salesProposals)throw new CommerceError("Select a Company workspace with Sales proposals",403)
+    const record=object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition)
+    if(record.origin!=="merchant"||record.delivery_deferred!==true)throw new CommerceError("Delivery checkout is unavailable for this offer",404)
+    const response=await companyApi(scope,action==="readOfferDelivery"?"offerDelivery":"setOfferDelivery",{negotiationId:record.id,...(action==="setOfferDelivery"?{revision:input.revision,draftVersion:input.draftVersion,shippingAddressId:input.shippingAddressId,shippingOptionId:input.shippingOptionId,shippingOptionIds:input.shippingOptionIds}:{})})
+    ctx.result={offerDelivery:parseOfferDelivery(response,{revision:Number(record.revision),draftOrderId:identifier(record.draft_order_id||object(record.draft_order).id)})}
+  }
   if (action === "negotiationMessages") {
     if (!business) throw new CommerceError("Select a company workspace",403)
     const record=object((await companyApi(scope,"negotiation",{negotiationId:identifier(input.id)})).proposition);assertOrigin(record,quotation,salesProposals)
@@ -29,6 +37,10 @@ export const feature:ServerFeature={request,id:"negotiation",
     // Legacy Company Payment Options has a separate provider UI contract. This
     // starter never guesses a payment choice or submits provider data for it.
     const draftId=identifier(record.draft_order_id||object(record.draft_order).id),nativePlacement=object(record.placement),finalizing=nativePlacement.finalization_available===true&&nativePlacement.resume_available===true&&nativePlacement.order_id===draftId&&["converted","committed"].includes(text(nativePlacement.state))
+    if(!finalizing&&record.origin==="merchant"&&record.delivery_deferred===true){
+      const delivery=await companyApi(scope,"offerDelivery",{negotiationId:record.id})
+      if(delivery.ready!==true||delivery.revision!==record.revision)throw new CommerceError("Review the current delivery before placing this purchase",409)
+    }
     if(!finalizing&&Array.isArray(record.payment_options)&&record.payment_options.length)throw new CommerceError("Open this offer in your configured Company payment flow to place it.",409)
     const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision})
     const proposition=object(response.proposition),placed=object(response.order)
@@ -49,7 +61,11 @@ export const feature:ServerFeature={request,id:"negotiation",
     if(!Number.isSafeInteger(input.revision) || input.revision!==record.revision)throw new CommerceError("This offer has changed. Refresh and review it before deciding.",409)
     const accept=["accepted","Accepted"].includes(text(input.status))
     if(!accept&&!["declined","Declined"].includes(text(input.status)))throw new CommerceError("Unsupported commercial action")
-    const response=await companyApi(scope,accept?"acceptNegotiation":"rejectNegotiation",{negotiationId:record.id,revision:record.revision,message:input.message});const proposition=object(response.proposition);ctx.result={recordId:record.id,orderId:proposition.order_id||object(response.order).id}
+    if(accept&&record.origin==="merchant"&&record.delivery_deferred===true){
+      const delivery=await companyApi(scope,"offerDelivery",{negotiationId:record.id})
+      if(delivery.ready!==true||delivery.revision!==record.revision||!Number.isSafeInteger(input.draftVersion)||input.draftVersion!==delivery.draft_version)throw new CommerceError("Review the current delivery and final total before accepting this offer",409)
+    }
+    const response=await companyApi(scope,accept?"acceptNegotiation":"rejectNegotiation",{negotiationId:record.id,revision:record.revision,message:input.message,...(accept&&record.origin==="merchant"&&record.delivery_deferred===true?{draftVersion:input.draftVersion}:{})});const proposition=object(response.proposition);ctx.result={recordId:record.id,orderId:proposition.order_id||object(response.order).id}
   }
  },
  async snapshot(ctx){const {scope,business,companyApi,products,quotation,salesProposals,commercialRecords}=ctx

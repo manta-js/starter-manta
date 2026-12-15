@@ -31,6 +31,18 @@ export function request(companyId:string,operation:string,input:Input):Request|u
  const base=`/store/b2b/companies/${identifier(companyId)}`
  const negotiation=()=>`${base}/quotes/${identifier(input.negotiationId)}`
  switch(operation){
+    case "offerDelivery":
+      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"GET"}
+    case "setOfferDelivery": {
+      const address=input.shippingAddressId===undefined?undefined:identifier(input.shippingAddressId)
+      const option=input.shippingOptionId===undefined?undefined:identifier(input.shippingOptionId)
+      const options=input.shippingOptionIds===undefined?undefined:input.shippingOptionIds
+      if(options!==undefined&&(!Array.isArray(options)||!options.length||options.length>20||new Set(options).size!==options.length||option))throw new Error("Choose one native delivery method per shipment")
+      const nativeOptions=options===undefined?undefined:(options as unknown[]).map(identifier)
+      if(!address&&!option&&!nativeOptions)throw new Error("Choose a company address or delivery method")
+      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"POST",body:{revision:revision(input.revision),draft_version:revision(input.draftVersion),...(address?{shipping_address_id:address}:{}),...(option?{shipping_option_id:option}:{}),...(nativeOptions?{shipping_option_ids:nativeOptions}:{})}}
+    }
+
     case "negotiations":
       return { path: `${base}/quotes`, method: "GET", query: page(input) }
     case "negotiation":
@@ -40,7 +52,7 @@ export function request(companyId:string,operation:string,input:Input):Request|u
       return {
         path: `${negotiation()}/${operation === "acceptNegotiation" ? "accept" : "confirm"}`,
         method: "POST",
-        body: { revision: revision(input.revision) },
+        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}) },
       }
     case "cancelNegotiation":
     case "rejectNegotiation": {

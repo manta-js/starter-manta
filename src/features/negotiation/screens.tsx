@@ -1,4 +1,6 @@
 "use client"
+import {OfferDeliveryCheckout} from "./delivery-checkout"
+import {offerDeliveryReady,type OfferDelivery} from "./delivery"
 import {useSearchParams} from "next/navigation"
 import {DraftPlacementPanel} from "@manta/features.client"
 import {useEffect, useRef, useState} from "react"
@@ -102,6 +104,8 @@ export function CommercialPage({ kind,copy,action,notice }: { kind: "quote" | "p
 function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onClose: () => void }) {
   const demo = useDemo()
   const [message, setMessage] = useState("")
+  const [delivery,setDelivery]=useState<OfferDelivery|null>(null)
+  const deliveryReady=record?offerDeliveryReady(record,delivery):false
   const [observedRevision, setObservedRevision] = useState(record?.revision)
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
@@ -175,6 +179,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                 <span>Offer total</span>
                 <span>{money(record.total)}</span>
               </div>
+              {record.deliveryDeferred&&!record.orderId&&!record.placement?.finalizationAvailable&&["Ready to accept","Accepted"].includes(record.status)&&<OfferDeliveryCheckout record={record} onObserve={setDelivery}/>}
               <p className="text-sm">Current revision: {record.revision}</p>
               <div className="space-y-3">
                 <p className="font-medium">Conversation</p>
@@ -202,7 +207,7 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
               {notice && <p role="status">{notice}</p>}
               {error && <Notice title="Response not confirmed">{error}</Notice>}
               <Button variant="outline" disabled={demo.busy} onClick={() => {void demo.refreshCommercial().then(() => setConversationVersion(value => value + 1)).catch(failure => setError(failure instanceof Error ? failure.message : "Refresh failed"))}}>Refresh conversation</Button>
-              {record.status === "Accepted"&&!record.orderId&&record.acceptance&&<DraftPlacementPanel key={record.acceptance.id} record={record}/>}
+              {record.status === "Accepted"&&!record.orderId&&record.acceptance&&(deliveryReady||record.placement?.finalizationAvailable)&&<DraftPlacementPanel key={record.acceptance.id} record={record}/>}
               {record.status === "In review" ? (
                 <Notice>
                   {record.negotiationStatus === "changes_requested" ? "Your requested changes are awaiting a revised offer from the merchant. You can continue the conversation. A new change request becomes available when the merchant publishes revised terms." : "This purchase is being reviewed. Its proposed terms will appear here."}
@@ -238,9 +243,9 @@ function CommercialDetail({ record, onClose }: { record?: CommercialRecord; onCl
                     Decline offer
                   </Button>
                   <Button
-                    disabled={demo.busy || stale || !record.allowedActions?.includes("accept")}
+                    disabled={demo.busy || stale || !deliveryReady || !record.allowedActions?.includes("accept")}
                     onClick={() => {
-                      demo.updateRecord(record.id, "Accepted")
+                      demo.updateRecord(record.id, "Accepted",delivery)
                     }}
                   >
                     Accept offer

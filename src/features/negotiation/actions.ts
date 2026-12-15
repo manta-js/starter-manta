@@ -1,14 +1,15 @@
 "use client"
 import {toast} from "sonner"
+import type {OfferDelivery} from "./delivery"
 import type {ClientActionContext} from "@/features/client-context"
 import type {CommercialRecord, CommercialMessagePage} from "@/lib/data"
 export function createActions(context:ClientActionContext){
  const {call,mutate,getScope,current,company,go,href,refresh,safe}=context
-  const updateRecord = async (id: string, status: "Accepted" | "Declined") => safe(async () => {
+  const updateRecord = async (id: string, status: "Accepted" | "Declined", delivery?:OfferDelivery|null) => safe(async () => {
     const requestedScope = getScope()
     const record = current?.commercial.find((item) => item.id === id)
     if (!record || !Number.isSafeInteger(record.revision)) throw new Error("Refresh this offer before responding.")
-    await mutate("updateRecord", { id, status, revision: record.revision })
+    await mutate("updateRecord", { id, status, revision: record.revision, ...(status==="Accepted"&&record.deliveryDeferred?{draftVersion:delivery?.draftVersion}:{}) })
     if (requestedScope !== getScope()) return
     toast.success(status === "Accepted" ? "Offer accepted. Order placement is a separate step." : "Offer declined.")
   })
@@ -18,6 +19,18 @@ export function createActions(context:ClientActionContext){
   })
  return {
     updateRecord, prepareOffer,
+    readOfferDelivery:async(id:string):Promise<OfferDelivery>=>{
+      const requestedScope=getScope(),reply=await call("readOfferDelivery",requestedScope,{id})
+      if(requestedScope!==getScope())throw new Error("The Company workspace has changed")
+      if(!reply.result?.offerDelivery)throw new Error("Delivery checkout is unavailable")
+      return reply.result.offerDelivery
+    },
+    setOfferDelivery:async(id:string,observed:OfferDelivery,selection:{shippingAddressId?:string;shippingOptionId?:string;shippingOptionIds?:string[]}):Promise<OfferDelivery>=>{
+      const requestedScope=getScope(),reply=await mutate("setOfferDelivery",{id,revision:observed.revision,draftVersion:observed.draftVersion,...selection})
+      if(requestedScope!==getScope())throw new Error("The Company workspace has changed")
+      if(!reply.result?.offerDelivery)throw new Error("Delivery could not be confirmed. Refresh before trying again.")
+      return reply.result.offerDelivery
+    },
     readNegotiationMessages: async (id: string, offset = 0): Promise<CommercialMessagePage> => {
       const requestedScope = getScope()
       const page = (await call("negotiationMessages", requestedScope, {id,offset})).result

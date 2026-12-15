@@ -46,6 +46,7 @@ export type Order = {
 export type CommercialMessage = { id: string; text: string; author_type: string; created_at?: string }
 export type CommercialMessagePage = { messages: CommercialMessage[]; count: number; offset: number; limit: number }
 export type CommercialRecord = {
+  deliveryDeferred?: boolean
   displayId?: string
   id: string
   company: CompanyId
