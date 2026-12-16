@@ -8,7 +8,7 @@ export const coreCommerce:CoreCommerce={
  prepareRegistration:absent,
  listCompanies:async()=>[],
  resolveActor:async({action,admissionPayload})=>{if(action==="acceptInvitation"||admissionPayload)return absent();return {companies:[]}},
- actorAction:async({action})=>{if(["setMemberRole","inviteMember","retryInvitation","revokeInvitation"].includes(action))return absent()},
+ actorAction:async({action})=>{if(["inviteMember","retryInvitation","revokeInvitation"].includes(action))return absent()},
  recovery:async({action})=>{if(["loadRecoveryCarts","selectRecoveryCart","discardRecovery"].includes(action))return absent();return {pending:false,carts:[],loading:false}},
  snapshot:async()=>({team:[],invitations:[],admissions:[]}),
 }

@@ -43,7 +43,6 @@ export const coreCommerce:CoreCommerce={
  },
  async actorAction({action,input,business,scope,admissionSettings,companyApi}){
  let result:Record<string,unknown>|undefined
-  if(action==="setMemberRole"){if(!business)throw new CommerceError("Choose a company workspace",403);await companyApi(scope,"setMemberRole",input)}
   if(["inviteMember","retryInvitation","revokeInvitation"].includes(action)) {
     if(!business)throw new CommerceError("Choose a company workspace to manage invitations",403)
     if(!invitationActionAllowed(action,admissionSettings.invitationsEnabled))throw new CommerceError("Company invitations are disabled",403)

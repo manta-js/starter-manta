@@ -71,11 +71,30 @@ test('business admission uses its region currency and selected supported country
   assert.throws(()=>buildAdmissionPayload(input,{currency_code:'gbp',countries:[]}),/country/)
 })
 
-test('workspace roles and native member role updates keep Company and customer identities separate',async()=>{
+test('storefront delegates invitations to Core and preserves existing restrictions',async()=>{
  const {workspaceRole}=await import('../src/lib/server/company-protocol.ts')
- assert.equal(workspaceRole(undefined),'admin');assert.equal(workspaceRole('employee'),'employee');assert.throws(()=>workspaceRole('owner'))
- assert.deepEqual(companyRequest('company_a','setMemberRole',{customerId:'customer_b',role:'employee'}),{path:'/store/b2b/companies/company_a/buyers/customer_b/role',method:'POST',body:{role:'employee'}})
- assert.deepEqual(companyRequest('company_a','inviteMember',{email:'Buyer@example.com',role:'employee'}).body,{email:'Buyer@example.com',role:'employee'})
- assert.throws(()=>companyRequest('company_a','setMemberRole',{customerId:'../other',role:'admin'}))
- assert.throws(()=>companyRequest('company_a','setMemberRole',{customerId:'customer_b',role:'owner'}))
+ const {companyRequest:nativeRequest}=await import('../src/lib/server/company-native-protocol.ts')
+ assert.equal(workspaceRole(undefined),'admin')
+ assert.equal(workspaceRole('employee'),'employee')
+ assert.throws(()=>workspaceRole('owner'))
+ const email='Buyer@example.com'
+ for(const request of [companyRequest,nativeRequest]){
+   assert.deepEqual(request('company_a','inviteMember',{email}).body,{email})
+   for(const role of ['admin','employee','owner']){
+     assert.throws(()=>request('company_a','setMemberRole',{customerId:'customer_b',role}))
+     assert.throws(()=>request('company_a','inviteMember',{email,role}))
+   }
+ }
+})
+
+test('team, invitations and checkout use neutral copy and no access selectors',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const source=(file:string)=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8')
+ const team=source('features/business/accounts.tsx')
+ assert.match(team,/demo\.inviteMember\(email\)/)
+ assert.match(team,/demo\.retryInvitation/)
+ assert.match(team,/demo\.revokeInvitation/)
+ for(const file of ['features/business/accounts.tsx','components/approvals.tsx','components/draft-placement.tsx']){
+   assert.equal(/invite-role|setMemberRole|>Roles?\b|Company admins?\b|\bemployees\b/i.test(source(file)),false,file)
+ }
 })

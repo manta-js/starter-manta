@@ -154,19 +154,23 @@ Review order prepares the selected available payment method and binds approval t
 
 All commerce operations go through explicit same-origin BFF actions with httpOnly authentication. Browsers never receive backend auth tokens or choose upstream URLs; proof data is not stored in localStorage. Backend permissions revalidate current Company/Buyer access on each operation.
 
-## Company roles, saved lists and purchase approvals
+## Company access in Core
 
-Select Lists or Approvals explicitly in `next.config.ts` under `manta.plugins`, rebuild, and register the matching plugins in the backend. The CLI launch selection omits Approvals and Purchase Rules. The storefront never grants backend permissions. Dashboard is optional: plugin pages remain available in Medusa's native Admin.
+In a standard Core installation, buyers in the same company have equal access. They can invite colleagues and place orders for that company. Enter an email address to invite a colleague. There is no access level to select. Access starts when the recipient accepts the invitation and applies only to that company. It never grants access to the merchant dashboard.
 
-A Buyer has a separate role in each company. Company Admins manage the team and can place orders. Members prepare purchases, use shared lists and negotiate offers. Their ability to place an order is decided by Core and, when installed, Approvals. A role in one company does not grant access to another. Inviting a person does not create active company access before that person accepts the invitation.
+Core preserves restrictions on existing accounts. If a buyer with restricted access invites a colleague, the invitation inherits those restrictions.
+
+### Existing installations with explicitly configured integrations
+
+The following notes apply only to installations that already use these integrations. Lists and Approvals require matching backend plugins and entries in `next.config.ts` under `manta.plugins`. Rebuild after changing that configuration.
 
 Saved lists support multiple personal lists in mixed commerce, shared company lists and published merchant templates. The Lists settings independently enable these uses. A template can be added directly to the current cart or copied into an independent list. Adding selected lines or the whole list resolves current prices, stock and purchase rules on the backend; the list does not reserve stock or freeze prices.
 
 Purchase quantities use the variant's multiple. A variant sold in twos can be ordered as 2, 4 or 6 units; one red variant and one blue variant do not form a lot of two. Prices and stock remain expressed per unit.
 
-Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Member allowance zero requires approval for every order, including a free one. A different active Company Admin reviews the purchase snapshot; approving it does not place or pay an order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
+Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Member allowance zero requires approval for every order, including a free one. Another authorized buyer reviews the purchase snapshot. Approval does not place or pay for the order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
 
-Commercial acceptance of an offer is separate from placing its order. Accepting records the published revision and buyer without creating or funding an order. Placing the accepted native Draft then applies the same roles and approval budget used by company carts. A changed or expired offer must be reviewed again.
+Commercial acceptance of an offer is separate from placing its order. Accepting records the published revision and buyer without creating or funding an order. Placing the accepted native Draft then applies the same access checks and approval budget used by company carts. A changed or expired offer must be reviewed again.
 
 Configure the authenticated approval landing page **on the backend**, for example:
 

@@ -60,13 +60,10 @@ export function companyRequest(
     case "members":
     case "invitations":
       return { path: `${base}/${operation}`, method: "GET", query: page(input) }
-    case "setMemberRole":
-      if(input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
-      return {path:`${base}/buyers/${identifier(input.customerId)}/role`,method:"POST",body:{role:input.role}}
     case "inviteMember": {
-      if(input.role!==undefined&&input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
+      if (input.role !== undefined) throw new Error("Only an email address is needed to invite a colleague")
       if (typeof input.email !== "string" || input.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error("Check the invited email address")
-      return {path: `${base}/invitations`, method: "POST", body: {email: input.email.trim(),...(input.role===undefined?{}:{role:workspaceRole(input.role)})}}
+      return {path: `${base}/invitations`, method: "POST", body: {email: input.email.trim()}}
     }
     case "retryInvitation":
     case "revokeInvitation":
