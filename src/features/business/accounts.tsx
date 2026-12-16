@@ -105,7 +105,11 @@ export function TeamPage() {
           <CardContent className="space-y-4">
             {demo.invitations.length ? demo.invitations.map(invitation=><div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border p-4">
               <div className="min-w-0 space-y-1"><p className="break-all text-sm font-medium">{invitation.email}</p><p className="text-xs text-muted-foreground">{invitation.status} · Expires {date(invitation.expiresAt)} · Email {invitation.deliveryStatus.replaceAll("_", " ")}</p></div>
-              {["pending","expired"].includes(invitation.status) && <div className="flex gap-2">{invitationActionAllowed("retryInvitation",demo.admissionSettings.invitationsEnabled) && <Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>invite(()=>demo.retryInvitation(invitation.id))}>Renew link</Button>}<Button variant="outline" size="sm" disabled={demo.busy} onClick={async()=>{setError("");setInvitationUrl("");setMessage("");try{await demo.revokeInvitation(invitation.id);setMessage("Invitation revoked.")}catch(failure){setError(failure instanceof Error?failure.message:"Unable to revoke invitation.")}}}>Revoke</Button></div>}
+              {["pending","expired"].includes(invitation.status) && <div className="flex flex-wrap items-center gap-2">
+                {invitation.role==="employee"
+                  ? invitationActionAllowed("retryInvitation",demo.admissionSettings.invitationsEnabled) && <Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>invite(()=>demo.retryInvitation(invitation.id))}>Renew link</Button>
+                  : <p className="text-sm text-muted-foreground">Only the merchant can renew this Admin invitation.</p>}
+                <Button variant="outline" size="sm" disabled={demo.busy} onClick={async()=>{setError("");setInvitationUrl("");setMessage("");try{await demo.revokeInvitation(invitation.id);setMessage("Invitation revoked.")}catch(failure){setError(failure instanceof Error?failure.message:"Unable to revoke invitation.")}}}>Revoke</Button></div>}
             </div>) : <p className="text-sm text-muted-foreground">No invitations yet. Invite a colleague to share this workspace.</p>}
           </CardContent>
         </Card>

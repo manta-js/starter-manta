@@ -156,7 +156,7 @@ All commerce operations go through explicit same-origin BFF actions with httpOnl
 
 ## Company access in Core
 
-Admins and Members can both place orders in Core. Only an Admin of the selected company can view, create, renew or revoke its invitations. Enter the colleague’s email address. Core adds the recipient as a Member after they accept the invitation. There is no role selector on the invitation form.
+Admins and Members can both place orders in Core. Only an Admin of the selected company can view, create or revoke its invitations in the storefront. An Admin can renew Member invitations. Only the merchant can renew an Admin invitation. Enter the colleague’s email address. Core adds the recipient as a Member after they accept the invitation. There is no role selector on the invitation form.
 
 Under Team, an Admin can choose **Make Admin** or **Make Member** for another buyer. Access applies only to the selected company and never grants merchant dashboard access.
 

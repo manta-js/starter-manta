@@ -59,7 +59,7 @@ test('Member sees the roster but no management actions, even with cached invitat
  const model={
    company:{name:'Example',role:'employee'},customer:{id:'customer_a'},admissionSettings:{invitationsEnabled:true},
    team:['admin','employee'].map((role,i)=>({id:String(i),customerId:'other_'+i,role,name:'Buyer '+i,active:true})),
-   invitations:[{id:'hidden',email:'hidden@example.test',status:'pending',deliveryStatus:'sent'}],
+   invitations:[{id:'hidden',role:'employee',email:'hidden@example.test',status:'pending',deliveryStatus:'sent'}],
  }
  const native=createRequire(import.meta.url)
  const exports:Record<string,unknown>={}
@@ -84,4 +84,14 @@ test('Member sees the roster but no management actions, even with cached invitat
  assert.match(admin,/hidden@example/)
  assert.match(admin,/Create invitation/)
  assert.doesNotMatch(admin,/employee|invite-role/i)
+ for(const status of ['pending','expired']){
+   model.invitations[0].status=status
+   model.invitations[0].role='employee'
+   assert.match(render(),/Renew link/)
+   model.invitations[0].role='admin'
+   const restricted=render()
+   assert.doesNotMatch(restricted,/Renew link/)
+   assert.match(restricted,/merchant can renew/i)
+   assert.match(restricted,/Revoke/)
+ }
 })
