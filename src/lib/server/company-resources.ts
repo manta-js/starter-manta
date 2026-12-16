@@ -1,4 +1,4 @@
-export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"employee" }
+export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_capabilities?:string[]; buyer_role?:"admin"|"employee" }
 export type CompanyPage = { companies: Company[]; count: number }
 export function workspaceRole(value:unknown):"admin"|"employee" {
   if(value===undefined||value===null)return "admin"

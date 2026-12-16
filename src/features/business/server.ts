@@ -11,7 +11,24 @@ import {invitationActionAllowed} from "@/lib/commerce"
 import {CommerceError, identifier, field} from "@/lib/server/commerce-guards"
 import {object, array, text, mapCart} from "@/lib/server/mapping"
 async function listCompanies(fetchMedusa:FetchMedusa):Promise<Snapshot["companies"]>{
-return (await listCompanyPages(async(offset,limit)=> {const result=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(result.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role??"employee")})),count:Number(result.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase()}))
+  const companies=await listCompanyPages(async(offset,limit)=>{
+    const result=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit})
+    return {
+      companies:array(result.companies).map(c=>({
+        id:text(c.id), name:text(c.name), currency_code:text(c.currency_code), buyer_id:text(c.buyer_id),
+        buyer_role:workspaceRole(c.buyer_role??"employee"),
+        buyer_capabilities:Array.isArray(c.buyer_capabilities)
+          ? c.buyer_capabilities.filter((value):value is string=>value==="invitations.manage"||value==="members.manage")
+          : [],
+      })),
+      count:Number(result.count),
+    }
+  })
+  return companies.map(c=>({
+    id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,
+    buyerCapabilities:c.buyer_capabilities??[],
+    initials:c.name.split(/\s+/).slice(0,2).map(s=>s[0]).join("").toUpperCase(),
+  }))
 }
 export const coreCommerce:CoreCommerce={
  request:(scope,operation,input)=>operation==="cartLineIntent"?cartLineIntentRequest(identifier(input.cartId),input.items as CartIntentItem[],input.intentId,scope):companyRequest(scope,operation,input),registrationRequest:customerRegistrationRequest,listCompanies,
@@ -30,25 +47,25 @@ export const coreCommerce:CoreCommerce={
     const admission=await fetchMedusa("/store/b2b/admission-requests","POST",admissionPayload), status=object(admission.admission_request).status
     if(status!=="pending"&&!(status==="approved"&&object(admission.company).id))throw new CommerceError("Business admission could not be confirmed",502)
     result={pending:status==="pending",companyId:object(admission.company).id}
-    if(customer&&status==="approved")companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role??"employee")})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.slice(0,2).toUpperCase()}))
+    if(customer&&status==="approved")companies=await listCompanies(fetchMedusa)
   }
   if(action==="acceptInvitation") {
     if(!customer)throw new CommerceError("Sign in before accepting an invitation",401)
     if(typeof input.token!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(input.token))throw new CommerceError("Invalid invitation token")
     const accepted=await fetchMedusa("/store/b2b/invitations/accept","POST",{token:input.token})
-    companies=(await listCompanyPages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/me/companies","GET",undefined,{offset,limit});return {companies:array(response.companies).map(c=>({id:text(c.id),name:text(c.name),currency_code:text(c.currency_code),buyer_id:text(c.buyer_id),buyer_role:workspaceRole(c.buyer_role??"employee")})),count:Number(response.count)}})).map(c=>({id:c.id,name:c.name,role:workspaceRole(c.buyer_role),buyerId:c.buyer_id,currencyCode:c.currency_code,initials:c.name.slice(0,2).toUpperCase()}))
+    companies=await listCompanies(fetchMedusa)
     result={companyId:text(object(accepted.company).id)||text(object(accepted.invitation).company_id)||text(accepted.company_id)}
   }
  return {companies,result}
  },
- async actorAction({companyAdmin,action,input,business,scope,admissionSettings,companyApi}){
+ async actorAction({buyerCapabilities,action,input,business,scope,admissionSettings,companyApi}){
  let result:Record<string,unknown>|undefined
   if(action==="setMemberRole"){
-    if(!business||!companyAdmin)throw new CommerceError("Company Admin access required",403)
+    if(!business||!buyerCapabilities.includes("members.manage"))throw new CommerceError("Member management is unavailable",403)
     await companyApi(scope,action,input)
   }
   if(["inviteMember","retryInvitation","revokeInvitation"].includes(action)) {
-    if(!business||!companyAdmin)throw new CommerceError("Company Admin access required",403)
+    if(!business||!buyerCapabilities.includes("invitations.manage"))throw new CommerceError("Invitation management is unavailable",403)
     if(!invitationActionAllowed(action,admissionSettings.invitationsEnabled))throw new CommerceError("Company invitations are disabled",403)
     const issued=await companyApi(scope,action,input)
     const invitationToken=text(issued.token)
@@ -71,12 +88,12 @@ export const coreCommerce:CoreCommerce={
   }
  return recovery
  },
- async snapshot({companyAdmin,business,scope,customer,mode,companyApi,fetchMedusa}){
+ async snapshot({buyerCapabilities,business,scope,customer,mode,companyApi,fetchMedusa}){
   let team:Snapshot["team"]=[],invitations:Snapshot["invitations"]=[],admissions:Snapshot["admissions"]=[]
   if(business) {
     const members=await listCompanyResourcePages(async(offset,limit)=>{const response=await companyApi(scope,"members",{offset,limit});return {rows:array(response.members),count:Number(response.count)}})
     team=members.filter(member=>member.active===true&&!!object(member.customer).id).map(member=>{const actor=object(member.customer);return {id:text(member.id),customerId:text(member.customer_id),role:workspaceRole(member.role),name:[text(actor.first_name),text(actor.last_name)].filter(Boolean).join(" "),email:text(actor.email),active:member.active===true}})
-    if(companyAdmin){
+    if(buyerCapabilities.includes("invitations.manage")){
       const records=await listCompanyResourcePages(async(offset,limit)=>{const response=await companyApi(scope,"invitations",{offset,limit});return {rows:array(response.invitations),count:Number(response.count)}})
       invitations=records.map(record=>({id:text(record.id),email:text(record.email),role:workspaceRole(record.role),status:text(record.status),expiresAt:text(record.expires_at),deliveryStatus:text(record.delivery_status)||"not_sent"}))
     }

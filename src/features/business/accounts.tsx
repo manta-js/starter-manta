@@ -50,7 +50,8 @@ export function TeamPage() {
   const [error, setError] = useState("")
   const [invitationUrl, setInvitationUrl] = useState("")
   const [message, setMessage] = useState("")
-  const admin=demo.company?.role==="admin"
+  const canManageMembers=demo.company?.buyerCapabilities?.includes("members.manage")
+  const canManageInvitations=demo.company?.buyerCapabilities?.includes("invitations.manage")
   const [roleError,setRoleError]=useState("")
   const changeRole=async (customerId:string,role:"admin"|"employee")=>{
     setRoleError("")
@@ -72,12 +73,12 @@ export function TeamPage() {
         <Card className="shadow-none">
           <CardHeader><CardTitle className="text-base">Company members</CardTitle><CardDescription>Admins and Members can both place orders.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto px-0">
-            {admin&&roleError&&<div role="alert" className="px-6">{roleError}</div>}
-            <Table><TableHeader><TableRow><TableHead className="pl-6">Buyer</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead>{admin&&<TableHead>Manage</TableHead>}</TableRow></TableHeader><TableBody>
+            {canManageMembers&&roleError&&<div role="alert" className="px-6">{roleError}</div>}
+            <Table><TableHeader><TableRow><TableHead className="pl-6">Buyer</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead>{canManageMembers&&<TableHead>Manage</TableHead>}</TableRow></TableHeader><TableBody>
               {demo.team.filter(member=>member.active).map(member => <TableRow key={member.id}><TableCell className="pl-6 whitespace-normal"><p className="font-medium">{member.name || member.email || "Company buyer"}</p><p className="break-all text-xs text-muted-foreground">{member.email}</p></TableCell>
                 <TableCell>{member.role==="admin"?"Admin":"Member"}</TableCell>
                 <TableCell><Status>{member.active ? "Active" : "Inactive"}</Status></TableCell>
-                {admin&&<TableCell>{member.customerId!==demo.customer?.id&&<Button variant="outline" size="sm" disabled={demo.busy}
+                {canManageMembers&&<TableCell>{member.customerId!==demo.customer?.id&&<Button variant="outline" size="sm" disabled={demo.busy}
                   onClick={()=>changeRole(member.customerId,member.role==="admin"?"employee":"admin")}>
                   {member.role==="admin"?"Make Member":"Make Admin"}
                   <span className="sr-only"> {member.name || member.email}</span>
@@ -87,7 +88,7 @@ export function TeamPage() {
             {!demo.team.length && <p className="px-6 py-4 text-sm text-muted-foreground">No members are available.</p>}
           </CardContent>
         </Card>
-        {admin&&<>
+        {canManageInvitations&&<>
         <Card className="shadow-none">
           <CardHeader><CardTitle className="text-base">Invite a colleague</CardTitle><CardDescription>Your colleague joins as a Member after accepting the invitation.</CardDescription></CardHeader>
           <CardContent className="space-y-4">

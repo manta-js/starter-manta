@@ -1,6 +1,6 @@
 import type {ExtensionState} from "./extensions"
 import type { Address, CartLine, CommercialRecord, Mode, Order, Product } from "./data"
-export type Company = { id: string; name: string; initials: string; role:"admin"|"employee"; buyerId?:string;currencyCode?:string }
+export type Company = { id: string; name: string; initials: string; buyerCapabilities?:string[]; role:"admin"|"employee"; buyerId?:string;currencyCode?:string }
 export type Customer = { id: string; firstName: string; lastName: string; email: string; phone?: string }
 export type PublicConfig = { mode: Mode }
 export type Snapshot = {
