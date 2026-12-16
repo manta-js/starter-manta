@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { companyRequest, listCompanyResourcePages } from '../src/lib/server/company-protocol.ts'
 
-test('every company buyer can use explicit team routes without a role field', () => {
+test('every company buyer can use explicit team routes with an automatic Member invitation', () => {
   assert.deepEqual(companyRequest('company_a','members',{offset:100,limit:100}), {path:'/store/b2b/companies/company_a/members',method:'GET',query:{limit:100,offset:100}})
   assert.deepEqual(companyRequest('company_a','inviteMember',{email:'Buyer@example.com'}), {path:'/store/b2b/companies/company_a/invitations',method:'POST',body:{email:'Buyer@example.com'}})
   assert.deepEqual(companyRequest('company_a','retryInvitation',{invitationId:'inv_a'}), {path:'/store/b2b/companies/company_a/invitations/inv_a/retry',method:'POST',body:{}})
@@ -71,30 +71,30 @@ test('business admission uses its region currency and selected supported country
   assert.throws(()=>buildAdmissionPayload(input,{currency_code:'gbp',countries:[]}),/country/)
 })
 
-test('storefront delegates invitations to Core and preserves existing restrictions',async()=>{
- const {workspaceRole}=await import('../src/lib/server/company-protocol.ts')
+test('invitations always create Members and role changes are separate requests',async()=>{
  const {companyRequest:nativeRequest}=await import('../src/lib/server/company-native-protocol.ts')
- assert.equal(workspaceRole(undefined),'admin')
- assert.equal(workspaceRole('employee'),'employee')
- assert.throws(()=>workspaceRole('owner'))
  const email='Buyer@example.com'
  for(const request of [companyRequest,nativeRequest]){
    assert.deepEqual(request('company_a','inviteMember',{email}).body,{email})
-   for(const role of ['admin','employee','owner']){
-     assert.throws(()=>request('company_a','setMemberRole',{customerId:'customer_b',role}))
+   for(const role of ['admin','employee']){
+     assert.deepEqual(request('company_a','setMemberRole',{customerId:'customer_b',role}),{path:'/store/b2b/companies/company_a/buyers/customer_b/role',method:'POST',body:{role}})
      assert.throws(()=>request('company_a','inviteMember',{email,role}))
    }
+   assert.throws(()=>request('company_a','setMemberRole',{customerId:'../other',role:'admin'}))
+   assert.throws(()=>request('company_a','setMemberRole',{customerId:'customer_b',role:'owner'}))
  }
 })
 
-test('team, invitations and checkout use neutral copy and no access selectors',async()=>{
+test('team management uses Admin and Member, without an invitation selector or purchase restriction',async()=>{
  const {readFileSync}=await import('node:fs')
  const source=(file:string)=>readFileSync(new URL('../src/'+file,import.meta.url),'utf8')
  const team=source('features/business/accounts.tsx')
  assert.match(team,/demo\.inviteMember\(email\)/)
- assert.match(team,/demo\.retryInvitation/)
- assert.match(team,/demo\.revokeInvitation/)
- for(const file of ['features/business/accounts.tsx','components/approvals.tsx','components/draft-placement.tsx']){
-   assert.equal(/invite-role|setMemberRole|>Roles?\b|Company admins?\b|\bemployees\b/i.test(source(file)),false,file)
+ assert.match(team,/demo\.setMemberRole/)
+ assert.match(team,/Make Admin/)
+ assert.match(team,/Make Member/)
+ assert.doesNotMatch(team,/invite-role|inviteRole|Employee/)
+ for(const file of ['components/approvals.tsx','components/draft-placement.tsx']){
+   assert.doesNotMatch(source(file),/Order placement unavailable|demo\.company\?\.role==="employee"/)
  }
 })

@@ -50,7 +50,13 @@ export function TeamPage() {
   const [error, setError] = useState("")
   const [invitationUrl, setInvitationUrl] = useState("")
   const [message, setMessage] = useState("")
-  const admin=(demo.company?.role??"admin")==="admin"
+  const admin=demo.company?.role==="admin"
+  const [roleError,setRoleError]=useState("")
+  const changeRole=async (customerId:string,role:"admin"|"employee")=>{
+    setRoleError("")
+    try { await demo.setMemberRole(customerId,role) }
+    catch { setRoleError("The role could not be changed. Refresh the team and try again.") }
+  }
   const invite = async (operation: () => Promise<string | undefined>) => {
     setError(""); setInvitationUrl(""); setMessage("")
     try {
@@ -60,20 +66,30 @@ export function TeamPage() {
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to create the invitation. Refresh before trying again.") }
   }
   return <>
-    <PageHeader compact title="Your team." description={`Members and invitations for ${demo.company?.name}.`} />
+    <PageHeader compact title="Your team." description={`Team at ${demo.company?.name}.`} />
     <AccountTemplateState>
       <div className="grid gap-6">
         <Card className="shadow-none">
-          <CardHeader><CardTitle className="text-base">Company members</CardTitle><CardDescription>These colleagues can access your company workspace.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="text-base">Company members</CardTitle><CardDescription>Admins and Members can both place orders.</CardDescription></CardHeader>
           <CardContent className="overflow-x-auto px-0">
-            <Table><TableHeader><TableRow><TableHead className="pl-6">Member</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
-              {demo.team.filter(member=>member.active).map(member => <TableRow key={member.id}><TableCell className="pl-6 whitespace-normal"><p className="font-medium">{member.name || member.email || "Company buyer"}</p><p className="break-all text-xs text-muted-foreground">{member.email}</p></TableCell><TableCell><Status>{member.active ? "Active" : "Inactive"}</Status></TableCell></TableRow>)}
+            {admin&&roleError&&<div role="alert" className="px-6">{roleError}</div>}
+            <Table><TableHeader><TableRow><TableHead className="pl-6">Buyer</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead>{admin&&<TableHead>Manage</TableHead>}</TableRow></TableHeader><TableBody>
+              {demo.team.filter(member=>member.active).map(member => <TableRow key={member.id}><TableCell className="pl-6 whitespace-normal"><p className="font-medium">{member.name || member.email || "Company buyer"}</p><p className="break-all text-xs text-muted-foreground">{member.email}</p></TableCell>
+                <TableCell>{member.role==="admin"?"Admin":"Member"}</TableCell>
+                <TableCell><Status>{member.active ? "Active" : "Inactive"}</Status></TableCell>
+                {admin&&<TableCell>{member.customerId!==demo.customer?.id&&<Button variant="outline" size="sm" disabled={demo.busy}
+                  onClick={()=>changeRole(member.customerId,member.role==="admin"?"employee":"admin")}>
+                  {member.role==="admin"?"Make Member":"Make Admin"}
+                  <span className="sr-only"> {member.name || member.email}</span>
+                </Button>}</TableCell>}
+              </TableRow>)}
             </TableBody></Table>
             {!demo.team.length && <p className="px-6 py-4 text-sm text-muted-foreground">No members are available.</p>}
           </CardContent>
         </Card>
+        {admin&&<>
         <Card className="shadow-none">
-          <CardHeader><CardTitle className="text-base">Invite a colleague</CardTitle><CardDescription>The invited person signs in or creates an account using this email address.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="text-base">Invite a colleague</CardTitle><CardDescription>Your colleague joins as a Member after accepting the invitation.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
             {demo.admissionSettings.invitationsEnabled ? <form className="flex flex-wrap items-end gap-4" onSubmit={async event => {event.preventDefault(); const email=String(new FormData(event.currentTarget).get("email") ?? "").trim(); await invite(()=>demo.inviteMember(email))}}>
               <div className="min-w-0 flex-1"><Field id="invite-email" name="email" label="Email address" type="email" maxLength={254} required /></div>
@@ -89,10 +105,11 @@ export function TeamPage() {
           <CardContent className="space-y-4">
             {demo.invitations.length ? demo.invitations.map(invitation=><div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border p-4">
               <div className="min-w-0 space-y-1"><p className="break-all text-sm font-medium">{invitation.email}</p><p className="text-xs text-muted-foreground">{invitation.status} · Expires {date(invitation.expiresAt)} · Email {invitation.deliveryStatus.replaceAll("_", " ")}</p></div>
-              {["pending","expired"].includes(invitation.status) && <div className="flex gap-2">{(admin||invitation.role==="employee")&&invitationActionAllowed("retryInvitation",demo.admissionSettings.invitationsEnabled) && <Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>invite(()=>demo.retryInvitation(invitation.id))}>Renew link</Button>}<Button variant="outline" size="sm" disabled={demo.busy} onClick={async()=>{setError("");setInvitationUrl("");setMessage("");try{await demo.revokeInvitation(invitation.id);setMessage("Invitation revoked.")}catch(failure){setError(failure instanceof Error?failure.message:"Unable to revoke invitation.")}}}>Revoke</Button></div>}
+              {["pending","expired"].includes(invitation.status) && <div className="flex gap-2">{invitationActionAllowed("retryInvitation",demo.admissionSettings.invitationsEnabled) && <Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>invite(()=>demo.retryInvitation(invitation.id))}>Renew link</Button>}<Button variant="outline" size="sm" disabled={demo.busy} onClick={async()=>{setError("");setInvitationUrl("");setMessage("");try{await demo.revokeInvitation(invitation.id);setMessage("Invitation revoked.")}catch(failure){setError(failure instanceof Error?failure.message:"Unable to revoke invitation.")}}}>Revoke</Button></div>}
             </div>) : <p className="text-sm text-muted-foreground">No invitations yet. Invite a colleague to share this workspace.</p>}
           </CardContent>
         </Card>
+        </>}
       </div>
     </AccountTemplateState>
   </>

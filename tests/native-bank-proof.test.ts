@@ -91,6 +91,7 @@ test("a Member checks out without Approvals while native payment and completion 
  const review=await fixture.commerce("prepareCheckout","company_a",{providerId:SYSTEM,email:"buyer@example.test",name:"Owned Buyer",address:"1 Test Street",postal:"75001",city:"Paris",country:"fr"})
  const placed=await fixture.commerce("checkout","company_a",{providerId:SYSTEM,reviewToken:review.snapshot.checkout.reviewToken})
  assert.equal(placed.result?.orderId,"order_member")
+ assert.equal(fixture.requests.some(row=>row.path.endsWith("/invitations")),false)
  assert.equal(fixture.requests.filter(row=>row.method==="POST"&&row.path.endsWith("/payment-sessions")).length,1)
  assert.equal(fixture.requests.filter(row=>row.method==="POST"&&row.path.endsWith("/complete")).length,1)
  assert.equal(fixture.requests.some(row=>row.path.includes("approval")),false)

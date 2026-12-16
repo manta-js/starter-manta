@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {serverFixture} from './server-fixture.ts'
+
+test('only the current company Admin can load invitations or manage access',async()=>{
+ const base='/store/b2b/companies/company_a'
+ let role='employee'
+ const writes:{path:string;body:unknown}[]=[]
+ const reads:string[]=[]
+ const fixture=await serverFixture({mode:'b2b',backend:'http://team.test',key:'pk_native',region:'region_a',channel:'channel_a',secret:'company-test-fixture-with-32-characters',secure:false},[],{
+  cookies:async()=>({get:(name:string)=>name.endsWith('_auth')?{value:'test'}:undefined,set:()=>{}}),
+  fetch:async(url:URL,init?:RequestInit)=>{
+   const path=url.pathname
+   if(init?.method==='POST'){
+    writes.push({path,body:JSON.parse(String(init.body))})
+    return Response.json({company_id:'company_a'})
+   }
+   reads.push(path)
+   if(path==='/store/b2b/admission-settings')return Response.json({admission_settings:{registration_mode:'review',invitations_enabled:true}})
+   if(path==='/store/regions/region_a')return Response.json({region:{countries:[]}})
+   if(path==='/store/customers/me')return Response.json({customer:{id:'customer_a',email:'member@example.test'}})
+   if(path==='/store/b2b/me/companies')return Response.json({companies:[{id:'company_b',name:'Other',buyer_role:'admin'},{id:'company_a',name:'Active',buyer_role:role}],count:2})
+   if(path==='/store/payment-providers')return Response.json({payment_providers:[]})
+   if(path===base+'/invitations')return Response.json({invitations:[{id:'inv_a',role:'employee'}],count:1})
+   for(const resource of ['products','orders','addresses','members'])if(path===base+'/'+resource)return Response.json({[resource]:[],count:0})
+   throw new Error('Unexpected request '+path)
+  },
+ })
+ const run=(action:string,input:Record<string,unknown>={})=>fixture.commerce(action,'company_a',input)
+ const email='buyer@example.test'
+ assert.equal((await run('snapshot')).snapshot.invitations.length,0)
+ assert.ok(reads.includes(base+'/members'))
+ assert.ok(!reads.includes(base+'/invitations'))
+ for(const action of ['inviteMember','retryInvitation','revokeInvitation','setMemberRole']){
+   await assert.rejects(run(action,{email,invitationId:'inv_a',customerId:'customer_b',role:'admin'}),{status:403})
+ }
+ assert.equal(writes.length,0)
+ await run('acceptInvitation',{token:'a'.repeat(43)})
+ assert.equal(writes.pop()?.path,'/store/b2b/invitations/accept')
+ role='admin'
+ assert.equal((await run('inviteMember',{email})).snapshot.invitations.length,1)
+ assert.deepEqual(writes.pop(),{path:base+'/invitations',body:{email}})
+ for(const target of ['admin','employee']){
+   await run('setMemberRole',{customerId:'customer_b',role:target})
+   assert.deepEqual(writes.pop(),{path:base+'/buyers/customer_b/role',body:{role:target}})
+ }
+})
+
+import ts from 'typescript'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import {runInNewContext} from 'node:vm'
+import {createElement,type ComponentType} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+
+test('Member sees the roster but no management actions, even with cached invitations',()=>{
+ const source=readFileSync(new URL('../src/features/business/accounts.tsx',import.meta.url),'utf8')
+ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+ const model={
+   company:{name:'Example',role:'employee'},customer:{id:'customer_a'},admissionSettings:{invitationsEnabled:true},
+   team:['admin','employee'].map((role,i)=>({id:String(i),customerId:'other_'+i,role,name:'Buyer '+i,active:true})),
+   invitations:[{id:'hidden',email:'hidden@example.test',status:'pending',deliveryStatus:'sent'}],
+ }
+ const native=createRequire(import.meta.url)
+ const exports:Record<string,unknown>={}
+ const require=(id:string)=>{
+   if(id.startsWith('react'))return native(id)
+   if(id==='@/lib/demo-store')return {useDemo:()=>model}
+   if(id==='@/lib/commerce')return {invitationActionAllowed:()=>true}
+   if(id==='@/lib/data')return {date:()=>''}
+   return new Proxy({},{get:(_,key)=>key==='Button'?'button':({children,description}:{children?:string;description?:string})=>children??description??null})
+ }
+ runInNewContext(code,{require,exports})
+ const render=()=>renderToStaticMarkup(createElement(exports.TeamPage as ComponentType))
+ const member=render()
+ assert.match(member,/Buyer 0/)
+ assert.match(member,/Admin/)
+ assert.match(member,/Member/)
+ assert.doesNotMatch(member,/employee|invit|hidden@example|<button|<select|Revoke|Renew link/i)
+ model.company.role='admin'
+ const admin=render()
+ assert.match(admin,/Make Member/)
+ assert.match(admin,/Make Admin/)
+ assert.match(admin,/hidden@example/)
+ assert.match(admin,/Create invitation/)
+ assert.doesNotMatch(admin,/employee|invite-role/i)
+})

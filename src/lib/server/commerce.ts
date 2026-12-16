@@ -19,7 +19,7 @@ import {object, array, text, mapProduct, mapCart, emptyCart, mapOrder, mapAddres
 const cartFields = "id,completed_at,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
 export type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{compositionHash?:string;token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;commercialFingerprint?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["readOfferDelivery","setOfferDelivery","placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["readOfferDelivery","setOfferDelivery","placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
   assertStaticAction(action)
   featurePreflight(action,requestedScope||"personal",input)
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
@@ -145,7 +145,8 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   companies=actorResolution.companies;result=actorResolution.result??result
   const business=scope!=="personal"
   if(business && (!customer || !companies.some(c=>c.id===scope))) throw new CommerceError("You do not have access to this workspace",customer?403:401)
-  result=await coreCommerce.actorAction({action,input,business,scope,admissionSettings,companyApi})??result
+  const companyAdmin=business && companies.find(company=>company.id===scope)?.role==="admin"
+  result=await coreCommerce.actorAction({companyAdmin,action,input,business,scope,admissionSettings,companyApi})??result
   const availableMethods=paymentMethods(await fetchMedusa("/store/payment-providers","GET",undefined,{region_id:config.region}),!!customer)
   const extensions:ExtensionState={documents:capabilities?.documents,lists:capabilities?.lists,approvals:capabilities?.approvals,purchaseRules:capabilities?.purchaseRules,companyCredit:capabilities?.companyCredit,bankTransfer:capabilities?.bankTransfer,paymentMethods:availableMethods}
   const shopping=business || mode!=="b2b"
@@ -326,7 +327,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   const deliveryAddress=object(cart?.shipping_address)
   const delivery=deliveryAddress.address_1?{email:text(cart?.email),name:[text(deliveryAddress.first_name),text(deliveryAddress.last_name)].filter(Boolean).join(" "),address:text(deliveryAddress.address_1),postal:text(deliveryAddress.postal_code),city:text(deliveryAddress.city),country:text(deliveryAddress.country_code),phone:text(deliveryAddress.phone)}:undefined
   const checkout:Snapshot["checkout"]={reviewed,...(delivery?{delivery}:{}),...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
-  const {team,invitations,admissions}=await coreCommerce.snapshot({business,scope,customer,mode,companyApi,fetchMedusa})
+  const {team,invitations,admissions}=await coreCommerce.snapshot({companyAdmin,business,scope,customer,mode,companyApi,fetchMedusa})
   if(session.mode!==mode){session.mode=mode;save()}
   const snapshot:Snapshot={...defaults,extensions,checkout,recovery,guestOrderRecovery:!customer&&!business&&!!session.pendingGuestOrderCart,mode:mode,scope,customer,companies,products,orders,commercial:commercialRecords,addresses,team,invitations,admissions,cart:cart?mapCart(cart,products):emptyCart(),quotation,quoteRequests,salesProposals}
   return {snapshot,...(result?{result}:{})}

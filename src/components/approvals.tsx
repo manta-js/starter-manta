@@ -13,7 +13,7 @@ import {Select, SelectTrigger, SelectValue, SelectContent, SelectItem} from "@/c
 import {Card, CardHeader, CardTitle, CardDescription, CardContent} from "@/components/ui/card"
 import {Table, TableHeader, TableBody, TableHead, TableRow, TableCell} from "@/components/ui/table"
 import {Badge} from "@/components/ui/badge"
-import {EmptyPanel, Notice, PageHeader} from "./shared"
+import {EmptyPanel, PageHeader} from "./shared"
 import {LoginPage} from "./content"
 const message=(error:unknown)=>error instanceof Error?error.message:"The approval operation could not be confirmed. Refresh before trying again."
 const scalar=(value:unknown)=>typeof value==="string"||typeof value==="number"?String(value):"—"
@@ -32,7 +32,7 @@ export function ApprovalLanding(){
 export function CartApprovalPanel({reviewed}:{reviewed:boolean}){
  const demo=useDemo(),[pending,setPending]=useState(false),[error,setError]=useState("")
  if(!demo.business)return null
- if(!demo.extensions.approvals?.read)return demo.company?.role==="employee"?<Notice title="Order placement unavailable">You can prepare this order. Ask a colleague with permission to place it.</Notice>:null
+ if(!demo.extensions.approvals?.read)return null
  const status=demo.extensions.approvalCart,request=status?.request
  const terminal=request?.status==="rejected"||request?.status==="invalidated"
  const canAsk=status?.approval_required&&(!request||terminal)&&!status.blocked_reason&&!demo.extensions.paymentPrepared

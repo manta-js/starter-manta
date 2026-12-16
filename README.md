@@ -156,9 +156,9 @@ All commerce operations go through explicit same-origin BFF actions with httpOnl
 
 ## Company access in Core
 
-In a standard Core installation, buyers in the same company have equal access. They can invite colleagues and place orders for that company. Enter an email address to invite a colleague. There is no access level to select. Access starts when the recipient accepts the invitation and applies only to that company. It never grants access to the merchant dashboard.
+Admins and Members can both place orders in Core. Only an Admin of the selected company can view, create, renew or revoke its invitations. Enter the colleague’s email address. Core adds the recipient as a Member after they accept the invitation. There is no role selector on the invitation form.
 
-Core preserves restrictions on existing accounts. If a buyer with restricted access invites a colleague, the invitation inherits those restrictions.
+Under Team, an Admin can choose **Make Admin** or **Make Member** for another buyer. Access applies only to the selected company and never grants merchant dashboard access.
 
 ### Existing installations with explicitly configured integrations
 
