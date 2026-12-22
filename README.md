@@ -113,6 +113,16 @@ npm run dev
 
 Open **http://localhost:8000**. Browse the catalog in retail mode, or sign in with a company customer in a Manta business mode.
 
+## Deploy on Vercel
+
+Start with a running Medusa v2 backend over HTTPS. Publish at least one product with a price in your region and assign it to the sales channel covered by your Store publishable key. Use a publishable key here. Keep admin credentials out of the storefront.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmanta-js%2Fstarter-manta&env=MEDUSA_BACKEND_URL%2CNEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY%2CMEDUSA_REGION_ID%2CMEDUSA_SALES_CHANNEL_ID%2CMANTA_COOKIE_SECRET%2CMANTA_COOKIE_SECURE%2CMANTA_PUBLIC_ORIGIN&envDescription=Use+your+Medusa+Store+settings%2C+a+fresh+cookie+secret+of+32%2B+characters%2C+true+for+secure+cookies+and+your+HTTPS+storefront+origin.&envLink=https%3A%2F%2Fgithub.com%2Fmanta-js%2Fstarter-manta%23customization-and-deployment)
+
+Enter the backend URL, publishable key, region ID and sales channel ID. The default build supports retail. Configure company purchasing in `next.config.ts` before building a business storefront. Company purchasing requires a matching Manta backend. Generate a new cookie secret with `openssl rand -hex 32`. Set `MANTA_COOKIE_SECURE` to `true` and `MANTA_PUBLIC_ORIGIN` to the final HTTPS storefront origin. Allow that origin on the backend. If the assigned domain differs, update both configurations and redeploy.
+
+Check a product price and add it to the cart before sharing the store.
+
 ## Customization and deployment
 
 Start with `src/components/storefront.tsx` for retail views, `src/components/accounts.tsx` for account/workspace views, `src/components/shells.tsx` for navigation and `src/app/globals.css` for the theme. Replace branding and editorial imagery in `src/components/shared.tsx` and `public/media/`.
