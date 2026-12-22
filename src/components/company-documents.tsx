@@ -34,7 +34,7 @@ export function CompanyDocuments() {
   const listError = listingFailure?.key === listKey ? listingFailure.message : ""
   const storageKey = `manta_company_documents_${demo.scope}`
   const selected = activeDocument?.id === activeId ? activeDocument : null
-  const downloadHref = (id: string) => `/api/company-documents/${encodeURIComponent(id)}/download?company_id=${encodeURIComponent(demo.scope)}`
+  const downloadHref = (id: string) => `/api/company-documents/${encodeURIComponent(id)}/download`
   const saveAttempt = (value: LineSheetAttempt | null) => {
     try { if (value) sessionStorage.setItem(storageKey,JSON.stringify(value)); else sessionStorage.removeItem(storageKey) } catch { /* The in-memory key still protects retries in this view. */ }
   }
@@ -134,7 +134,7 @@ export function CompanyDocuments() {
               </div>}
               {selected.status === "failed" && <Notice title="Generation failed">{selected.error_code ?? "The generation failed. Contact your account team or create a new catalogue export."}</Notice>}
               {selected.status === "cancelled" && <Notice>This generation was cancelled.</Notice>}
-              {selected.status === "ready" && <Button asChild><a href={downloadHref(selected.id)} target="_blank" rel="noopener" download>Download {selected.format.toUpperCase()}</a></Button>}
+              {selected.status === "ready" && <form method="post" action={downloadHref(selected.id)}><input type="hidden" name="scope" value={demo.scope}/><Button type="submit">Download {selected.format.toUpperCase()}</Button></form>}
               {documentPending(selected.status) && <p className="text-sm text-muted-foreground">Generation is in progress. This view checks the recorded status automatically.</p>}
             </>}
             {documentError && <Notice title="Status unavailable">{documentError}</Notice>}
@@ -154,7 +154,7 @@ export function CompanyDocuments() {
               <TableCell className="max-w-60 whitespace-normal"><p className="break-all font-medium">{document.filename}</p><p className="text-xs text-muted-foreground">{document.format.toUpperCase()}</p></TableCell>
               <TableCell><Status>{document.status}</Status></TableCell>
               <TableCell className="hidden sm:table-cell">{document.requested_at || document.created_at ? date((document.requested_at || document.created_at)!) : "Unavailable"}</TableCell>
-              <TableCell><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => {setActiveId(document.id);setActiveDocument(document);setDocumentError("");setSelectionVersion(value => value + 1)}}>View status</Button>{document.status === "ready" && <Button asChild variant="outline" size="sm"><a href={downloadHref(document.id)} target="_blank" rel="noopener" download>Download</a></Button>}</div></TableCell>
+              <TableCell><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={() => {setActiveId(document.id);setActiveDocument(document);setDocumentError("");setSelectionVersion(value => value + 1)}}>View status</Button>{document.status === "ready" && <form method="post" action={downloadHref(document.id)}><input type="hidden" name="scope" value={demo.scope}/><Button type="submit" variant="outline" size="sm">Download</Button></form>}</div></TableCell>
             </TableRow>)}</TableBody>
           </Table> : <p className="text-sm text-muted-foreground">No documents on this page.</p>}
           <div className="flex flex-wrap items-center gap-2"><Button variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0,offset - page.limit))}>Previous documents</Button><span className="text-sm">{page.count} documents · Page {Math.floor(page.offset / page.limit) + 1}</span><Button variant="outline" disabled={page.offset + page.limit >= page.count} onClick={() => setOffset(page.offset + page.limit)}>More documents</Button></div>

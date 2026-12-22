@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {serverFixture} from './server-fixture.ts'
 
 test('only the active company capabilities grant invitation and membership management',async()=>{
- const base='/store/b2b/companies/company_a'
- let role='employee'
+ const base='/store/b2b'
+ const observed:(string|null)[]=[]
+ let role='member'
  let capabilities:unknown
  const writes:{path:string;body:unknown}[]=[]
  const reads:string[]=[]
@@ -12,6 +13,11 @@ test('only the active company capabilities grant invitation and membership manag
   cookies:async()=>({get:(name:string)=>name.endsWith('_auth')?{value:'test'}:undefined,set:()=>{}}),
   fetch:async(url:URL,init?:RequestInit)=>{
    const path=url.pathname
+   const company=new Headers(init?.headers).get("X-Manta-Company-Id")
+   assert.equal(init?.cache,"no-store")
+   if(path===base+'/members')observed.push(company)
+   if(path===base+'/me/companies'||path===base+'/invitations/accept')assert.equal(company,null)
+   if(init?.method==='POST'&&path!==base+'/invitations/accept')assert.equal(company,'company_a')
    if(init?.method==='POST'){
     writes.push({path,body:JSON.parse(String(init.body))})
     return Response.json({company_id:'company_a'})
@@ -22,7 +28,7 @@ test('only the active company capabilities grant invitation and membership manag
    if(path==='/store/customers/me')return Response.json({customer:{id:'customer_a',email:'member@example.test'}})
    if(path==='/store/b2b/me/companies')return Response.json({companies:[{id:'company_b',name:'Other',buyer_role:'admin',buyer_capabilities:['members.manage','invitations.manage']},{id:'company_a',name:'Active',buyer_role:role,buyer_capabilities:capabilities}],count:2})
    if(path==='/store/payment-providers')return Response.json({payment_providers:[]})
-   if(path===base+'/invitations')return Response.json({invitations:[{id:'inv_a',role:'employee'}],count:1})
+   if(path===base+'/invitations')return Response.json({invitations:[{id:'inv_a',role:'member'}],count:1})
    for(const resource of ['products','orders','addresses','members'])if(path===base+'/'+resource)return Response.json({[resource]:[],count:0})
    throw new Error('Unexpected request '+path)
   },
@@ -32,6 +38,10 @@ test('only the active company capabilities grant invitation and membership manag
  assert.equal((await run('snapshot')).snapshot.invitations.length,0)
  assert.ok(reads.includes(base+'/members'))
  assert.ok(!reads.includes(base+'/invitations'))
+ await fixture.commerce('snapshot','company_b',{})
+ reads.length=0
+ await run('snapshot')
+ assert.deepEqual(observed,['company_a','company_b','company_a'])
  for(const action of ['inviteMember','retryInvitation','revokeInvitation','setMemberRole']){
    await assert.rejects(run(action,{email,invitationId:'inv_a',customerId:'customer_b',role:'admin'}),{status:403})
  }
@@ -43,18 +53,18 @@ test('only the active company capabilities grant invitation and membership manag
    capabilities=malformed
    assert.equal((await run('snapshot')).snapshot.invitations.length,0)
    await assert.rejects(run('inviteMember',{email,buyer_capabilities:['invitations.manage']}),{status:403})
-   await assert.rejects(run('setMemberRole',{customerId:'customer_b',role:'employee'}),{status:403})
+   await assert.rejects(run('setMemberRole',{customerId:'customer_b',role:'member'}),{status:403})
  }
  assert.ok(!reads.includes(base+'/invitations'))
  capabilities=['invitations.manage']
  await assert.rejects(run('setMemberRole',{customerId:'customer_b',role:'admin'}),{status:403})
  assert.equal((await run('inviteMember',{email})).snapshot.invitations.length,1)
  assert.deepEqual(writes.pop(),{path:base+'/invitations',body:{email}})
- role='employee'
+ role='member'
  capabilities=['members.manage']
  reads.length=0
  await assert.rejects(run('inviteMember',{email}),{status:403})
- for(const target of ['admin','employee']){
+ for(const target of ['admin','member']){
    await run('setMemberRole',{customerId:'customer_b',role:target})
    assert.deepEqual(writes.pop(),{path:base+'/buyers/customer_b/role',body:{role:target}})
  }
@@ -74,9 +84,9 @@ test('Member sees the roster but no management actions, even with cached invitat
  const source=readFileSync(new URL('../src/features/business/accounts.tsx',import.meta.url),'utf8')
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
  const model={
-   company:{name:'Example',role:'employee',buyerCapabilities:[] as string[]},customer:{id:'customer_a'},admissionSettings:{invitationsEnabled:true},
-   team:['admin','employee'].map((role,i)=>({id:String(i),customerId:'other_'+i,role,name:'Buyer '+i,active:true})),
-   invitations:[{id:'hidden',role:'employee',email:'hidden@example.test',status:'pending',deliveryStatus:'sent'}],
+   company:{name:'Example',role:'member',buyerCapabilities:[] as string[]},customer:{id:'customer_a'},admissionSettings:{invitationsEnabled:true},
+   team:['admin','member'].map((role,i)=>({id:String(i),customerId:'other_'+i,role,name:'Buyer '+i,active:true})),
+   invitations:[{id:'hidden',role:'member',email:'hidden@example.test',status:'pending',deliveryStatus:'sent'}],
  }
  const native=createRequire(import.meta.url)
  const exports:Record<string,unknown>={}
@@ -111,7 +121,7 @@ test('Member sees the roster but no management actions, even with cached invitat
  assert.doesNotMatch(admin,/employee|invite-role/i)
  for(const status of ['pending','expired']){
    model.invitations[0].status=status
-   model.invitations[0].role='employee'
+   model.invitations[0].role='member'
    assert.match(render(),/Renew link/)
    model.invitations[0].role='admin'
    const restricted=render()

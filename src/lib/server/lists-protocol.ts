@@ -5,7 +5,8 @@ const id=(value:unknown)=>{if(typeof value!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/
 const title=(value:unknown)=>{if(typeof value!=="string"||!value.trim()||value.trim().length>200)throw new Error("Enter a list title of 1 to 200 characters");return value.trim()}
 const quantity=(value:unknown)=>{if(!Number.isSafeInteger(value)||Number(value)<1||Number(value)>10000)throw new Error("Quantity must be an integer from 1 to 10,000");return Number(value)}
 export function listRequest(scope:string,operation:string,input:Input={}):Request {
- const personal=scope==="personal",base=personal?"/store":`/store/b2b/companies/${id(scope)}`
+ const personal=scope==="personal",base=personal?"/store":"/store/b2b"
+ if(!personal)id(scope)
  const query:Record<string,string|number>=personal?{context:"personal"}:{}
  const list=()=>`${base}/lists/${id(input.listId)}`
  const read=(path:string):Request=>({path,method:"GET",...(personal?{query}: {})})

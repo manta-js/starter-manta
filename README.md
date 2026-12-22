@@ -16,6 +16,12 @@ Built with Next.js, TypeScript, Tailwind CSS 4 and shadcn/ui. Connect it to any 
 
 Configure `manta` in `next.config.ts` for company commerce, then rebuild. With no `manta` key, the starter uses native B2C. Manta is the name of the theme; using its retail storefront does not require the Manta backend extensions. The business features below require Manta Core and its matching backend integration.
 
+## Company API context
+
+Use the matching Manta backend from beta 5. For each company request, the storefront server sends the active workspace in `X-Manta-Company-Id`. For example, both companies use `GET /store/b2b/orders` with different headers. The backend checks the signed-in buyer’s membership. Personal shopping and account-wide requests such as `GET /store/b2b/me/companies` omit the header.
+
+Keep authenticated requests uncached. If you add a client cache, include the customer and company in every key and discard stale responses when the workspace changes.
+
 ## Retail storefront
 
 - Editorial homepage and collection navigation.

@@ -4,20 +4,20 @@ import {approvalRequest} from '../src/lib/server/approval-protocol.ts'
 import * as navigation from '../src/lib/auth-navigation.ts'
 const request=(scope:string,operation:string,input:Record<string,unknown>={})=>approvalRequest(scope,operation,input)
 test('approval requests remain Company-scoped and paginated on the server',()=>{
- assert.deepEqual(request('company_a','index',{offset:20,status:'pending'}),{path:'/store/b2b/companies/company_a/approvals',method:'GET',query:{limit:20,offset:20,status:'pending'}})
+ assert.deepEqual(request('company_a','index',{offset:20,status:'pending'}),{path:'/store/b2b/approvals',method:'GET',query:{limit:20,offset:20,status:'pending'}})
  assert.throws(()=>request('personal','index'))
  assert.throws(()=>request('company_a','index',{offset:-1}))
  assert.throws(()=>request('company_a','index',{status:'paid'}))
 })
 test('submission and decisions never send client totals or role grants',()=>{
- assert.deepEqual(request('company_a','request',{cartId:'cart_signed',amount:'0',role:'admin'}),{path:'/store/b2b/companies/company_a/approvals',method:'POST',body:{cart_id:'cart_signed'}})
- assert.deepEqual(request('company_a','cart',{cartId:'cart_signed'}),{path:'/store/b2b/companies/company_a/carts/cart_signed/approval',method:'GET'})
- for(const status of ['approved','rejected','invalidated'])assert.deepEqual(request('company_a','decide',{approvalId:'approval_a',status}),{path:'/store/b2b/companies/company_a/approvals/approval_a',method:'POST',body:{status}})
+ assert.deepEqual(request('company_a','request',{cartId:'cart_signed',amount:'0',role:'admin'}),{path:'/store/b2b/approvals',method:'POST',body:{cart_id:'cart_signed'}})
+ assert.deepEqual(request('company_a','cart',{cartId:'cart_signed'}),{path:'/store/b2b/carts/cart_signed/approval',method:'GET'})
+ for(const status of ['approved','rejected','invalidated'])assert.deepEqual(request('company_a','decide',{approvalId:'approval_a',status}),{path:'/store/b2b/approvals/approval_a',method:'POST',body:{status}})
  assert.throws(()=>request('company_a','decide',{approvalId:'approval_a',status:'consumed'}))
 })
 test('monthly limits preserve exact decimal strings and reject nondecimal or unsafe values',()=>{
  const limit='500.12345678901234567890'
- assert.deepEqual(request('company_a','setPolicy',{buyerId:'buyer_a',currencyCode:'eur',limit}),{path:'/store/b2b/companies/company_a/approval-policies',method:'POST',body:{buyer_id:'buyer_a',currency_code:'eur',limit}})
+ assert.deepEqual(request('company_a','setPolicy',{buyerId:'buyer_a',currencyCode:'eur',limit}),{path:'/store/b2b/approval-policies',method:'POST',body:{buyer_id:'buyer_a',currency_code:'eur',limit}})
  for(const limit of [500,-1,'-1','1e3','1.123456789012345678901','Infinity',''])assert.throws(()=>request('company_a','setPolicy',{buyerId:'buyer_a',currencyCode:'eur',limit}))
  assert.throws(()=>request('../company','policies'))
  assert.throws(()=>request('company_a','anything'))

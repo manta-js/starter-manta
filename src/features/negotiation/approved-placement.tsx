@@ -12,7 +12,7 @@ import {Card, CardHeader, CardTitle, CardDescription, CardContent} from "@/compo
 import {Badge} from "@/components/ui/badge"
 import {Notice} from "@/components/shared"
 const message=(error:unknown)=>error instanceof Error?error.message:"The purchase could not be confirmed. Refresh before trying again."
-export function DraftPlacementPanel({record}:{record:CommercialRecord}){
+export function DraftPlacementPanel({record,providerId}:{record:CommercialRecord;providerId?:string}){
  const demo=useDemo(),api=useRef(demo.approvalAction),[epoch,setEpoch]=useState(0)
  const [status,setStatus]=useState<DraftApprovalStatus|null>(null),[loading,setLoading]=useState(true),[pending,setPending]=useState(false),[error,setError]=useState("")
  const [placement,setPlacement]=useState<PlacementObservation|null>(null)
@@ -43,9 +43,9 @@ export function DraftPlacementPanel({record}:{record:CommercialRecord}){
  const place=async()=>{
   if(pending||!revision||!canPlace)return
   setPending(true);setError("")
-  try{const result=await demo.placeOffer(record.id,revision);if(result?.placement)setPlacement({authority:placementAuthority(record),reply:result.placement});if(!result?.orderId&&!result?.pending)throw new Error("Order placement could not be confirmed. Refresh this offer before trying again.");setEpoch(value=>value+1)}catch(failure){setError(message(failure))}finally{setPending(false)}
+  try{const result=await demo.placeOffer(record.id,revision,undefined,providerId);if(result?.placement)setPlacement({authority:placementAuthority(record),reply:result.placement});if(!result?.orderId&&!result?.pending)throw new Error("Order placement could not be confirmed. Refresh this offer before trying again.");setEpoch(value=>value+1)}catch(failure){setError(message(failure))}finally{setPending(false)}
  }
- return <Card><CardHeader><CardTitle>{finalizing?"Finish order confirmation":"Place this purchase"}</CardTitle><CardDescription>{finalizing?"The native order has already been created. Resume to finish recording its original authorisation; this does not place another order.":"The accepted offer remains a native Draft until an authorised Buyer places it."}</CardDescription></CardHeader><CardContent className="space-y-4">
+ return <Card><CardHeader><CardTitle>{finalizing?"Finish order confirmation":"Offer accepted"}</CardTitle><CardDescription>{finalizing?"The native order has already been created. Resume to finish recording its original authorisation; this does not place another order.":"Your order has not been placed yet. Place your order to finish."}</CardDescription></CardHeader><CardContent className="space-y-4">
   {loading&&<p role="status" className="text-sm">Checking purchase authority…</p>}
   {error&&<p role="alert" className="text-sm">{error}</p>}
   {status&&<dl className="grid grid-cols-2 gap-3 text-sm"><dt>Purchase amount</dt><dd>{status.amount} {status.currency_code.toUpperCase()}</dd><dt>Monthly allowance</dt><dd>{status.limit===null?"Unlimited":`${status.limit} ${status.currency_code.toUpperCase()}`}</dd>{status.remaining!==null&&<><dt>Remaining ({status.period.slice(0,7)} UTC)</dt><dd>{status.remaining} {status.currency_code.toUpperCase()}</dd></>}</dl>}

@@ -28,7 +28,7 @@ export const feature:ServerFeature={download,id:"documents",
     let request
     try { request = documentRequest(scope,action,config,input) }
     catch (failure) { throw new CommerceError(failure instanceof Error ? failure.message : "Invalid Order document request",400) }
-    const response = await fetchMedusa(request.path,request.method,request.body,request.query)
+    const response = await fetchMedusa(request.path,request.method,request.body,request.query,{scope})
     return {result:action === "orderDocuments" ? {documentPage:publicDocumentPage(response,orderId)} : {document:publicDocument(response.document,orderId)}}
   }
  },
@@ -41,7 +41,7 @@ export const feature:ServerFeature={download,id:"documents",
     let request
     try { request = documentRequest(scope,action,config,input) }
     catch (failure) { throw new CommerceError(failure instanceof Error ? failure.message : "Invalid document request",400) }
-    const response = await fetchMedusa(request.path,request.method,request.body,request.query)
+    const response = await fetchMedusa(request.path,request.method,request.body,request.query,{scope})
     if (action === "documents") ctx.result= {documentPage:publicDocumentPage(response)}
     else ctx.result= {document:publicDocument(response.document)}
   }

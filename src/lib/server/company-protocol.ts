@@ -1,5 +1,5 @@
 /** Explicit Company routes: the client never supplies an upstream URL. */
-export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"employee" }
+export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"member" }
 export type CompanyPage = { companies: Company[]; count: number }
 type Input = Record<string, unknown>
 type Request = {
@@ -33,9 +33,9 @@ function identifier(value: unknown): string {
     throw new Error("Identifiant invalide")
   return value
 }
-export function workspaceRole(value:unknown):"admin"|"employee" {
+export function workspaceRole(value:unknown):"admin"|"member" {
   if(value===undefined||value===null)return "admin"
-  if(value==="admin"||value==="employee")return value
+  if(value==="admin"||value==="member")return value
   throw new Error("Unknown Company role")
 }
 function quantity(value: unknown): number {
@@ -65,33 +65,36 @@ export function companyRequest(
   operation: string,
   input: Input,
 ): Request {
-  const base = `/store/b2b/companies/${identifier(companyId)}`
+  identifier(companyId)
+  const base = `/store/b2b`
   const cart = () => `${base}/carts/${identifier(input.cartId)}`
-  const negotiation = () => `${base}/quotes/${identifier(input.negotiationId)}`
+  const negotiation = () => `${base}/sales-proposals/${identifier(input.negotiationId)}`
   switch (operation) {
     case "offerDelivery":
-      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"GET"}
+      return {path:`${base}/sales-proposals/${identifier(input.negotiationId)}/checkout-delivery`,method:"GET"}
     case "setOfferDelivery": {
       const address=input.shippingAddressId===undefined?undefined:identifier(input.shippingAddressId)
+      const phone=input.shippingPhone
+      if(phone!==undefined&&(!address||typeof phone!=="string"||!phone.trim()||phone.length>100))throw new Error("Choose an address and enter a delivery phone number")
       const option=input.shippingOptionId===undefined?undefined:identifier(input.shippingOptionId)
       const options=input.shippingOptionIds===undefined?undefined:input.shippingOptionIds
       if(options!==undefined&&(!Array.isArray(options)||!options.length||options.length>20||new Set(options).size!==options.length||option))throw new Error("Choose one native delivery method per shipment")
       const nativeOptions=options===undefined?undefined:(options as unknown[]).map(identifier)
       if(!address&&!option&&!nativeOptions)throw new Error("Choose a company address or delivery method")
-      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"POST",body:{revision:revision(input.revision),draft_version:revision(input.draftVersion),...(address?{shipping_address_id:address}:{}),...(option?{shipping_option_id:option}:{}),...(nativeOptions?{shipping_option_ids:nativeOptions}:{})}}
+      return {path:`${base}/sales-proposals/${identifier(input.negotiationId)}/checkout-delivery`,method:"POST",body:{revision:revision(input.revision),draft_version:revision(input.draftVersion),...(address?{shipping_address_id:address}:{}),...(phone?{shipping_phone:phone}:{}),...(option?{shipping_option_id:option}:{}),...(nativeOptions?{shipping_option_ids:nativeOptions}:{})}}
     }
 
 
     case "capabilities":
       return { path: "/store/b2b/starter-capabilities", method: "GET" }
     case "negotiations":
-      return { path: `${base}/quotes`, method: "GET", query: page(input) }
+      return { path: `${base}/sales-proposals`, method: "GET", query: page(input) }
     case "negotiation":
       return { path: negotiation(), method: "GET" }
     case "requestQuote": {
       const text = message(input.message)
       return {
-        path: `${base}/quotes`,
+        path: `${base}/sales-proposals`,
         method: "POST",
         body: {
           cart_id: identifier(input.cartId),
@@ -104,7 +107,7 @@ export function companyRequest(
       return {
         path: `${negotiation()}/${operation === "acceptNegotiation" ? "accept" : "confirm"}`,
         method: "POST",
-        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}) },
+        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}), ...(operation==="placeNegotiation"&&input.providerId!==undefined?{provider_id:identifier(input.providerId)}:{}) },
       }
     case "cancelNegotiation":
     case "rejectNegotiation": {
@@ -129,20 +132,11 @@ export function companyRequest(
       }
     case "negotiationMessages":
       return {path: `${negotiation()}/messages`, method: "GET", query: page(input)}
-    case "sendNegotiationMessage":
-      return {
-        path: `${negotiation()}/messages`,
-        method: "POST",
-        body: {
-          revision: revision(input.revision),
-          text: message(input.message, true),
-        },
-      }
     case "members":
     case "invitations":
       return { path: `${base}/${operation}`, method: "GET", query: page(input) }
     case "setMemberRole":
-      if(input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
+      if(input.role!=="admin"&&input.role!=="member")throw new Error("Choose a Company role")
       return {path:`${base}/buyers/${identifier(input.customerId)}/role`,method:"POST",body:{role:input.role}}
     case "inviteMember": {
       if (input.role !== undefined) throw new Error("Only an email address is needed to invite a colleague")
@@ -153,7 +147,7 @@ export function companyRequest(
     case "revokeInvitation":
       return {path: `${base}/invitations/${identifier(input.invitationId)}/${operation === "retryInvitation" ? "retry" : "revoke"}`, method: "POST", body: {}}
     case "company":
-      return { path: base, method: "GET" }
+      return { path: `${base}/company`, method: "GET" }
     case "search":
       return {path:`${base}/search`,method:"GET",query:{...page(input),region_id:identifier(input.region_id),sales_channel_id:identifier(input.sales_channel_id),q:String(input.q)}}
     case "catalog":
@@ -183,7 +177,7 @@ export function companyRequest(
         method: "GET",
         query: {
           fields:
-            "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
+            "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+item_subtotal,+shipping_subtotal,+shipping_total,+tax_total",
         },
       }
     case "createCart":

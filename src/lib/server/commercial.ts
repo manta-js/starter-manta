@@ -12,10 +12,9 @@ export type Capabilities = {
   bankTransfer?: Feature & {enabled?:boolean;available?:boolean}
   lists?: Feature & {enabled?:boolean}
   approvals?: Feature & {enabled?:boolean}
-  extensions?: Record<string,Feature & {enabled?:boolean}>
+  extensions?: Record<string,Feature & {enabled?:boolean; assistance?:boolean;messages?:boolean;changes?:boolean}>
   documents?: Feature
-  quotation: Feature
-  salesProposals: Feature
+
 }
 export function readCapabilities(value: unknown): Capabilities {
   if (!value || typeof value !== "object")
@@ -29,7 +28,7 @@ export function readCapabilities(value: unknown): Capabilities {
     throw new Error("Version de capacités incompatible")
   if(data.extensions!==undefined&&(!data.extensions||typeof data.extensions!=="object"||Array.isArray(data.extensions)))throw new Error("Invalid extension capabilities")
   const registered=data.extensions??{}
-  for (const feature of [data.quotation, data.salesProposals, ...[data.purchaseRules,data.companyCredit,data.bankTransfer,data.documents,data.lists,data.approvals,...Object.values(registered)].filter(v=>v!==undefined) as Feature[]]) {
+  for (const feature of [...[data.purchaseRules,data.companyCredit,data.bankTransfer,data.documents,data.lists,data.approvals,...Object.values(registered)].filter(v=>v!==undefined) as Feature[]]) {
     if (
       !feature ||
       [feature.installed, feature.read, feature.canInitiate].some(
@@ -41,6 +40,8 @@ export function readCapabilities(value: unknown): Capabilities {
     )
       throw new Error("Capacités commerciales incohérentes")
   }
+  const offers=registered.sales_proposals
+  if(offers && ["assistance","messages","changes"].some(key=>key in offers && typeof (offers as Record<string,unknown>)[key] !== "boolean"))throw new Error("Invalid sales proposal settings")
   return {...data,purchaseRules:data.purchaseRules??registered["purchase-rules"],companyCredit:data.companyCredit??registered["company-credit"],lists:data.lists??registered.lists,approvals:data.approvals??registered.approvals}
 }
 export type Negotiation = {

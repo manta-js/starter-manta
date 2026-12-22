@@ -15,7 +15,7 @@ test("static composition rejects ambiguous or invalid declarations", () => {
 test("generation is deterministic, public, and replaces the previous selection", async () => {
   const root=await mkdtemp(join(tmpdir(),"static-commerce-"))
   try {
-    const config={commerce:{mode:"mixed" as const},plugins:["quotation","sales-proposals"] as const}
+    const config={commerce:{mode:"mixed" as const},plugins:["sales-proposals"] as const}
     const first=await prepareCommerce(config,root)
     const manifest=await readFile(join(root,".manta/generated/manifest.ts"),"utf8")
     assert.ok(first.compositionHash)
@@ -42,12 +42,12 @@ test("native quantities ignore leftover optional lot metadata",()=>{
 test("only selected adapters survive TypeScript erasure in both generated entries",async()=>{
  const root=await mkdtemp(join(tmpdir(),"static-entries-"))
  try{
-  const launch=["quotation","sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents"] as const
-  for(const [mode,plugins] of [["b2c",[]],["b2b",launch],["mixed",launch],["b2b",launch.filter(id=>id!=="quotation")],["b2b",[]],["b2b",[...launch,"approvals","purchase-rules"]]] as const){
+  const launch=["sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents"] as const
+  for(const [mode,plugins] of [["b2c",[]],["b2b",launch],["mixed",launch],["b2b",launch.filter(id=>id!=="sales-proposals")],["b2b",[]],["b2b",[...launch,"approvals","purchase-rules"]]] as const){
    await prepareCommerce(mode==="b2c"?undefined:{commerce:{mode:mode==="b2b"?"b2b_only":"mixed"},plugins},root)
    for(const name of ["features.client.tsx","features.server.ts"]){
     const code=ts.transpileModule(await readFile(join(root,".manta/generated",name),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
-    for(const id of ["quotation","sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents","approvals","purchase-rules"]){
+    for(const id of ["sales-proposals","company-credit","lists","sales-representative","bank-transfer","documents","approvals","purchase-rules"]){
      if(!plugins.includes(id as never))assert.doesNotMatch(code,new RegExp(`require\\(["']@/features/${id}/`))
     }
     if(mode==="b2c")assert.doesNotMatch(code,/require\(["']@\/features\/business\//)

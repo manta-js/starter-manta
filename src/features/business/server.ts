@@ -16,7 +16,7 @@ async function listCompanies(fetchMedusa:FetchMedusa):Promise<Snapshot["companie
     return {
       companies:array(result.companies).map(c=>({
         id:text(c.id), name:text(c.name), currency_code:text(c.currency_code), buyer_id:text(c.buyer_id),
-        buyer_role:workspaceRole(c.buyer_role??"employee"),
+        buyer_role:workspaceRole(c.buyer_role??"member"),
         buyer_capabilities:Array.isArray(c.buyer_capabilities)
           ? c.buyer_capabilities.filter((value):value is string=>value==="invitations.manage"||value==="members.manage")
           : [],

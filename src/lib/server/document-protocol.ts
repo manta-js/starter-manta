@@ -8,7 +8,8 @@ const identifier = (value: unknown) => {
 export function documentRequest(companyId: string, operation: string, context: {region: string; channel: string}, input: Input = {}): {path: string; method: "GET" | "POST"; query: Record<string,string>; body?: Input} {
   if (companyId === "personal") throw new Error("Choose a Company workspace")
   if (["orderDocuments", "orderDocument", "downloadOrderDocument"].includes(operation)) {
-    const base = `/store/b2b/companies/${identifier(companyId)}/orders/${identifier(input.orderId)}/documents`
+    identifier(companyId)
+    const base = `/store/b2b/orders/${identifier(input.orderId)}/documents`
     if (operation === "orderDocuments") {
       const offset = input.offset === undefined ? 0 : Number(input.offset)
       if (!Number.isSafeInteger(offset) || offset < 0) throw new Error("Invalid order document page")
@@ -16,7 +17,8 @@ export function documentRequest(companyId: string, operation: string, context: {
     }
     return {path:`${base}/${identifier(input.documentId)}${operation === "downloadOrderDocument" ? "/download" : ""}`,method:"GET",query:{}}
   }
-  const base = `/store/b2b/companies/${identifier(companyId)}/documents`
+  identifier(companyId)
+  const base = `/store/b2b/documents`
   const query = {region_id: identifier(context.region), sales_channel_id: identifier(context.channel)}
   switch (operation) {
     case "documents": {

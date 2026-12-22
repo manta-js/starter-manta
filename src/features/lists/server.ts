@@ -9,7 +9,7 @@ import {assertListsSelection, assertListResource, assertListPage} from "./select
 const resourceOperations=new Set(["detail","rename","delete","copy","addItem","updateItem","removeItem"])
 function api(scope:string,fetchMedusa:FetchMedusa){return async(operation:string,values:Entity={})=>{
  let request;try{request=listRequest(scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Check list request",400)}
- return fetchMedusa(request.path,request.method,request.body,request.query)
+ return fetchMedusa(request.path,request.method,request.body,request.query,{scope})
 }}
 export const feature:ServerFeature={id:"lists",
  preflight(action,scope,input){

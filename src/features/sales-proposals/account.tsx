@@ -1,4 +1,5 @@
 "use client"
+import { needsReview } from "../negotiation/review"
 import type {CommercialRecord} from "@/lib/data"
 import {money} from "@/lib/data"
 import {useDemo} from "@/lib/demo-store"
@@ -6,8 +7,8 @@ import {Button} from "@/components/ui/button"
 import {Card, CardContent} from "@/components/ui/card"
 import Link from "next/link"
 import {ArrowRight} from "lucide-react"
-export function proposalAccountMetric(records:CommercialRecord[],scope:string,business:boolean){if(!business)return;return {label:"Proposals",value:records.filter(record=>record.kind==="proposal"&&record.status==="Ready to accept"&&record.company===scope).length,detail:"Ready to review"}}
-export function ProposalAccountHighlights(){const demo=useDemo(),proposals=demo.business?demo.commercial.filter(record=>record.company===demo.scope&&record.kind==="proposal"&&record.status==="Ready to accept"):[];return <>      {proposals.length > 0 && demo.salesProposals && (
+export function proposalAccountMetric(records:CommercialRecord[],scope:string,business:boolean){if(!business)return;return {label:"Proposals",value:records.filter(record=>needsReview(record)&&record.company===scope).length,detail:"Ready to review"}}
+export function ProposalAccountHighlights(){const demo=useDemo(),proposals=demo.business?demo.commercial.filter(record=>record.company===demo.scope&&needsReview(record)):[];return <>      {proposals.length > 0 && demo.salesProposals && (
         <Card className="shadow-none">
           <CardContent className="flex flex-wrap items-center justify-between gap-5 py-5">
             <div className="space-y-1">
@@ -18,7 +19,7 @@ export function ProposalAccountHighlights(){const demo=useDemo(),proposals=demo.
               </p>
             </div>
             <Button asChild variant="outline">
-              <Link href={demo.href("/proposals")}>
+              <Link href={demo.href(`/sales-proposals/${encodeURIComponent(proposals[0].id)}`)}>
                 Review proposal
                 <ArrowRight />
               </Link>

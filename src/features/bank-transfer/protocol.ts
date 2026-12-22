@@ -6,7 +6,7 @@ const id = (value: unknown) => {
   return value
 }
 export function request(scope:string,operation:string,input:Input={}):Request|undefined{
- const company=()=>{if(scope==="personal")throw new Error("Choose a Company workspace");return `/store/b2b/companies/${id(scope)}`}
+ const company=()=>{if(scope==="personal")throw new Error("Choose a Company workspace");id(scope); return "/store/b2b"}
  const cart=()=>id(input.cartId)
  switch(operation){
     case "bankCart":

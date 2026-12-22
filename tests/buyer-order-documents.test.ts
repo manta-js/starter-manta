@@ -4,9 +4,9 @@ import {documentRequest} from "../src/lib/server/document-protocol.ts"
 import {orderDocumentSourceLabel} from "../src/lib/company-documents.ts"
 const context={region:"",channel:""}
 test("Buyer Order document paths bind Company and Order and never send catalogue context",()=>{
- assert.deepEqual(documentRequest("company_a","orderDocuments",context,{orderId:"order_a",offset:10}),{path:"/store/b2b/companies/company_a/orders/order_a/documents",method:"GET",query:{limit:"10",offset:"10"}})
- assert.deepEqual(documentRequest("company_a","orderDocument",context,{orderId:"order_a",documentId:"doc_a"}),{path:"/store/b2b/companies/company_a/orders/order_a/documents/doc_a",method:"GET",query:{}})
- assert.equal(documentRequest("company_a","downloadOrderDocument",context,{orderId:"order_a",documentId:"doc_a"}).path,"/store/b2b/companies/company_a/orders/order_a/documents/doc_a/download")
+ assert.deepEqual(documentRequest("company_a","orderDocuments",context,{orderId:"order_a",offset:10}),{path:"/store/b2b/orders/order_a/documents",method:"GET",query:{limit:"10",offset:"10"}})
+ assert.deepEqual(documentRequest("company_a","orderDocument",context,{orderId:"order_a",documentId:"doc_a"}),{path:"/store/b2b/orders/order_a/documents/doc_a",method:"GET",query:{}})
+ assert.equal(documentRequest("company_a","downloadOrderDocument",context,{orderId:"order_a",documentId:"doc_a"}).path,"/store/b2b/orders/order_a/documents/doc_a/download")
  assert.throws(()=>documentRequest("company_a","orderDocuments",context,{orderId:"../foreign"}))
  assert.throws(()=>documentRequest("personal","orderDocuments",context,{orderId:"order_a"}))
 })

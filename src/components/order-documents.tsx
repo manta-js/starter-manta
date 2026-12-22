@@ -16,7 +16,7 @@ export function OrderDocumentsPanel({orderId}:{orderId:string}){
  const methods=useRef({list:demo.readOrderDocuments,read:demo.readOrderDocument})
  useEffect(()=>{methods.current={list:demo.readOrderDocuments,read:demo.readOrderDocument}},[demo.readOrderDocuments,demo.readOrderDocument])
  const key=`${demo.scope}:${orderId}:${offset}:${version}`,page=listing?.key===key?listing.page:null,error=failure?.key===key?failure.message:""
- const href=(documentId:string)=>`/api/company-documents/${encodeURIComponent(documentId)}/download?company_id=${encodeURIComponent(demo.scope)}&order_id=${encodeURIComponent(orderId)}`
+ const href=(documentId:string)=>`/api/company-documents/${encodeURIComponent(documentId)}/download?order_id=${encodeURIComponent(orderId)}`
  useEffect(()=>{
   if(!enabled)return
   let active=true,timer:ReturnType<typeof setTimeout>|undefined
@@ -53,7 +53,7 @@ export function OrderDocumentsPanel({orderId}:{orderId:string}){
      {current.progress&&<div className="space-y-2"><p className="text-sm">{current.progress.phase??"Generation"} · {current.progress.completed}{current.progress.total===undefined?" completed":` / ${current.progress.total}`}</p>{Number(current.progress.total)>0&&<Progress aria-label="Order document generation progress" value={Math.max(0,Math.min(100,current.progress.completed/Number(current.progress.total)*100))}/>}</div>}
      {current.status==="failed"&&<Notice title="Generation failed">{current.error_code??"Contact your account team about this document."}</Notice>}
      {current.status==="cancelled"&&<Notice>This document generation was cancelled.</Notice>}
-     {current.status==="ready"&&<Button asChild><a href={href(current.id)} target="_blank" rel="noopener" download>Download PDF</a></Button>}
+     {current.status==="ready"&&<form method="post" action={href(current.id)}><input type="hidden" name="scope" value={demo.scope}/><Button type="submit">Download PDF</Button></form>}
     </>:!selectedError&&<p role="status">Loading document status…</p>}
     {selectedError&&<Notice title="Document status unavailable">{selectedError}</Notice>}
    </div>}

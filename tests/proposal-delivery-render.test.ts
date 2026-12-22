@@ -16,15 +16,23 @@ function render(view:typeof delivery|null){
  let cursor=0
  const state=[view,false,"",view?.selectedOptionIds??[]]
  vm.runInNewContext(ts.transpileModule(readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require(name:string){
+  if(name==="@/components/checkout-shipping"){
+   const component=new URL("../src/components/checkout-shipping.tsx",import.meta.url),exports={}
+   vm.runInNewContext(ts.transpileModule(readFileSync(component,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:nativeRequire})
+   return exports
+  }
   if(name==="react")return{...nativeRequire(name),useState:()=>[state[cursor++],()=>{}],useEffect:()=>{},useRef:(value:unknown)=>({current:value})}
   if(name==="@/lib/demo-store")return{useDemo:()=>({busy:false,readOfferDelivery:async()=>delivery,setOfferDelivery:async()=>delivery})}
+  if(name.startsWith("@/components/ui/"))return new Proxy({},{get:()=>"div"})
+  if(name==="./delivery")return nativeRequire("./delivery.ts")
   return nativeRequire(name)
  }})
  return renderToStaticMarkup(createElement(exports.OfferDeliveryCheckout,{record,onObserve:()=>{}}))
 }
 test("delivery checkout displays native profile labels and final shipping-inclusive price before consent",()=>{
  const html=render(delivery)
- for(const label of ["Company delivery address","Standard products","Large products","Review delivery and final total","Final total","€47.00","€5.00"])assert.ok(html.includes(label),label)
+ for(const label of ["Company delivery address","Standard products","Large products","Final total","€47.00","€5.00"])assert.ok(html.includes(label),label)
+ assert.ok(!html.includes("Review delivery and final total"),"do not request another review when the selected total is current")
  assert.ok(!html.includes("Accept offer"),"commercial consent remains in the existing offer action")
 })
 test("an unread delivery checkout shows loading instead of a final total",()=>{

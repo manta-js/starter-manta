@@ -13,13 +13,14 @@ import {completedGuestCartId} from "./guest-order-recovery"
 import {checkoutFingerprint, checkoutCommercialFingerprint, checkoutDeliveryFingerprint, canReuseCheckoutReview, restoreFrozenCheckoutReview} from "./checkout-review"
 import {getConfig} from "./config"
 import {companyIndexResult, indexResult, rankedProducts, nextSearchOffset, searchInput, searchProductFields} from "./product-search"
+import {readCapabilities} from "./commercial"
 import {staticCapabilities, assertStaticAction} from "./static-composition"
 import {composition} from "@manta/manifest"
 import {object, array, text, mapProduct, mapCart, emptyCart, mapOrder, mapAddress, shippingAddressTarget, type Entity} from "./mapping"
-const cartFields = "id,completed_at,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+shipping_total,+tax_total"
+const cartFields = "id,completed_at,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,+total,+subtotal,+item_subtotal,+shipping_subtotal,+shipping_total,+tax_total"
 export type Session = { mode?:Snapshot["mode"]; owner:string|null; carts:Record<string,string>; guestOrder?:string; pendingGuestOrderCart?:string; reviews?:Record<string,{compositionHash?:string;token:string; fingerprint:string; shippingOptions:Snapshot["checkout"]["shippingOptions"]; selectedShippingOptionId:string;providerId?:string;deliveryFingerprint?:string;commercialFingerprint?:string}> }
 export async function commerce(action:string, requestedScope:string, input:Entity) {
-  if(!["readOfferDelivery","setOfferDelivery","placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","sendNegotiationMessage","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
+  if(!["readOfferDelivery","setOfferDelivery","placeOffer","approval","requestApproval","lists","listCart","applyCredit","removeCredit","uploadBankProof","bankOrder","creditHistory","downloadBankProof","snapshot","search","ensureCart","login","register","logout","add","updateQuantity","checkout","prepareCheckout","acceptInvitation","loadRecoveryCarts","selectRecoveryCart","discardRecovery","recoverGuestOrder","requestQuote","updateRecord","updateAddress","updateProfile","inviteMember","setMemberRole","retryInvitation","revokeInvitation","orderDocuments","orderDocument","documents","document","generateLineSheet","negotiationMessages","reviseNegotiation","cancelNegotiation"].includes(action))throw new CommerceError("Unsupported commerce action")
   assertStaticAction(action)
   featurePreflight(action,requestedScope||"personal",input)
   const config=getConfig(), jar=await cookies(), prefix=`manta_${config.mode}_`
@@ -31,14 +32,15 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   if(encoded) { const [payload,mac]=encoded.split("."); const expected=sign(payload || ""); if(mac && mac.length===expected.length && timingSafeEqual(Buffer.from(mac),Buffer.from(expected))) { try { const parsed=JSON.parse(Buffer.from(payload,"base64url").toString()); if(parsed && typeof parsed.carts==="object" && !Array.isArray(parsed.carts)) session=parsed } catch {} } }
   if(session.reviews)for(const key of Object.keys(session.reviews))if(session.reviews[key].compositionHash!==composition.compositionHash)delete session.reviews[key]
   const save=()=> { const payload=Buffer.from(JSON.stringify(session)).toString("base64url"); jar.set(`${prefix}commerce`,`${payload}.${sign(payload)}`,options) }
-  const fetchMedusa=async(path:string, method="GET", body?:Entity, query?:Record<string,string|number|string[]>):Promise<Entity>=> {
+  const fetchMedusa=async(path:string, method="GET", body?:Entity, query?:Record<string,string|number|string[]>, {scope:workspace,idempotencyKey}:{scope?:string;idempotencyKey?:string}={}):Promise<Entity>=> {
+    const company = workspace !== undefined && workspace !== "personal" && path.startsWith("/store/b2b/") ? identifier(workspace) : undefined
     const url=new URL(path,config.backend)
     if(query) for(const [key,value] of Object.entries(query)) {
       if(Array.isArray(value))for(const item of value)url.searchParams.append(`${key}[]`,item)
       else url.searchParams.set(key,String(value))
     }
     let response:Response
-    try { response=await fetch(url,{method,headers:{"x-publishable-api-key":config.key,...(token?{authorization:`Bearer ${token}`} : {}),...(body?{"content-type":"application/json"}: {})},body:body?JSON.stringify(body):undefined,cache:"no-store",signal:AbortSignal.timeout(30000)}) } catch { throw new CommerceError(method==="GET" ? "Medusa is unavailable. Try refreshing." : "The action could not be confirmed. Refresh your records before trying again.",502) }
+    try { response=await fetch(url,{method,headers:{...(company?{"X-Manta-Company-Id":company}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{}),"x-publishable-api-key":config.key,...(token?{authorization:`Bearer ${token}`} : {}),...(body?{"content-type":"application/json"}: {})},body:body?JSON.stringify(body):undefined,cache:"no-store",signal:AbortSignal.timeout(30000)}) } catch { throw new CommerceError(method==="GET" ? "Medusa is unavailable. Try refreshing." : "The action could not be confirmed. Refresh your records before trying again.",502) }
     let value:Entity={}
     try { value=object(await response.json()) } catch { if(response.ok) throw new CommerceError("Invalid Medusa response",502) }
     if(!response.ok) throw new CommerceError(text(value.message)||"Medusa refused this operation",response.status)
@@ -48,7 +50,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     try{return coreCommerce.registrationRequest(invitationToken,profile)}
     catch(error){throw new CommerceError(error instanceof Error?error.message:"Check your invitation link",400)}
   }
-  const companyApi=async(scope:string, operation:string, values:Entity={})=> { const request=featureResource(scope,operation,values)??coreCommerce.request(scope,operation,values); if(!request)throw new CommerceError("This route is absent from the storefront composition",404);return fetchMedusa(request.path,request.method,request.body,request.query) }
+  const companyApi=async(scope:string, operation:string, values:Entity={})=> { const request=featureResource(scope,operation,values)??coreCommerce.request(scope,operation,values); if(!request)throw new CommerceError("This route is absent from the storefront composition",404);return fetchMedusa(request.path,request.method,request.body,request.query,{scope,idempotencyKey:"idempotencyKey" in request?String(request.idempotencyKey):undefined}) }
   const mode=config.mode
   let scope=requestedScope || "personal"
   if(scope!=="personal") identifier(scope)
@@ -56,7 +58,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     jar.delete(`${prefix}auth`)
     session={owner:null,carts:{},mode}
     save()
-    const snapshot:Snapshot={guestOrderRecovery:false,admissionSettings:{registrationMode:"review",invitationsEnabled:false},countries:[],checkout:{reviewed:false,shippingOptions:[]},recovery:{pending:false,carts:[],loading:false},mode:mode,scope:"personal",customer:null,companies:[],products:[],orders:[],commercial:[],addresses:{},team:[],invitations:[],admissions:[],cart:emptyCart(),quotation:false,quoteRequests:false,salesProposals:false}
+    const snapshot:Snapshot={guestOrderRecovery:false,admissionSettings:{registrationMode:"review",invitationsEnabled:false},countries:[],checkout:{reviewed:false,shippingOptions:[]},recovery:{pending:false,carts:[],loading:false},mode:mode,scope:"personal",customer:null,companies:[],products:[],orders:[],commercial:[],addresses:{},team:[],invitations:[],admissions:[],cart:emptyCart(),assistance:false,quoteRequests:false,salesProposals:false}
     return {snapshot}
   }
   const capabilities=staticCapabilities()
@@ -136,9 +138,16 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   }
   if(session.owner && session.owner!==customer?.id) {session={owner:customer?.id || null,carts:{}};save()}
   if(customer && session.owner!==customer.id) {session.owner=customer.id;save()}
-  let companies:Snapshot["companies"]=[], quotation=false,quoteRequests=false,salesProposals=false
+  let companies:Snapshot["companies"]=[], assistance=false,quoteRequests=false,salesProposals=false
   if(mode!=="b2c") {
-    quotation=capabilities!.quotation.read;quoteRequests=capabilities!.quotation.canInitiate;salesProposals=capabilities!.salesProposals.read
+    if(capabilities && composition.plugins.includes("sales-proposals" as never) && customer){
+      const live=readCapabilities(await fetchMedusa("/store/b2b/starter-capabilities"))
+      capabilities.extensions=live.extensions
+      const feature=live.extensions?.sales_proposals
+      salesProposals=feature?.installed===true && feature.read
+      quoteRequests=salesProposals && feature?.canInitiate===true
+      assistance=salesProposals && feature?.assistance===true
+    }
     if(customer)companies=await coreCommerce.listCompanies(fetchMedusa)
   }
   const actorResolution=await coreCommerce.resolveActor({action,input,customer,companies,admissionPayload,fetchMedusa})
@@ -193,7 +202,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(intentId){
       const request=business?coreCommerce.request(scope,"cartLineIntent",{cartId:identifier(cart.id),items:additions,intentId}):cartLineIntentRequest(identifier(cart.id),additions,intentId)
       if(!request)throw new CommerceError("This route is absent from the storefront composition",404)
-      const response=await fetchMedusa(request.path,request.method,request.body)
+      const response=await fetchMedusa(request.path,request.method,request.body,undefined,{scope})
       let status:"pending"|"completed"
       try{status=cartLineIntentStatus(response,intentId,identifier(cart.id))}
       catch{throw new CommerceError("Medusa returned an invalid cart update confirmation. Refresh before trying again.",502)}
@@ -229,7 +238,7 @@ export async function commerce(action:string, requestedScope:string, input:Entit
     if(business)await companyApi(scope,"taxes",{cartId:cart.id})
     return {options:options.map(o=>({id:text(o.id),name:text(o.name),...(typeof o.amount==="number"?{amount:o.amount}:{})})),selected:text(option.id)}
   }
-  const featureContext:FeatureContext={action,input,scope,business,customer,capabilities,extensions,config,token,session,save,fetchMedusa,companyApi,getCart,makeCart,prepareCart,products,quoteRequests,quotation,salesProposals,result}
+  const featureContext:FeatureContext={action,input,scope,business,customer,capabilities,extensions,config,token,session,save,fetchMedusa,companyApi,getCart,makeCart,prepareCart,products,quoteRequests,assistance,salesProposals,result}
   const featureResponse=await featureActions(featureContext)
   if(featureResponse)return featureResponse
   result=featureContext.result
@@ -329,6 +338,6 @@ export async function commerce(action:string, requestedScope:string, input:Entit
   const checkout:Snapshot["checkout"]={reviewed,...(delivery?{delivery}:{}),...(reviewed?{reviewToken:review!.token}:{}),shippingOptions:review?.shippingOptions??[],selectedShippingOptionId:review?.selectedShippingOptionId}
   const {team,invitations,admissions}=await coreCommerce.snapshot({buyerCapabilities,business,scope,customer,mode,companyApi,fetchMedusa})
   if(session.mode!==mode){session.mode=mode;save()}
-  const snapshot:Snapshot={...defaults,extensions,checkout,recovery,guestOrderRecovery:!customer&&!business&&!!session.pendingGuestOrderCart,mode:mode,scope,customer,companies,products,orders,commercial:commercialRecords,addresses,team,invitations,admissions,cart:cart?mapCart(cart,products):emptyCart(),quotation,quoteRequests,salesProposals}
+  const snapshot:Snapshot={...defaults,extensions,checkout,recovery,guestOrderRecovery:!customer&&!business&&!!session.pendingGuestOrderCart,mode:mode,scope,customer,companies,products,orders,commercial:commercialRecords,addresses,team,invitations,admissions,cart:cart?mapCart(cart,products):emptyCart(),assistance,quoteRequests,salesProposals}
   return {snapshot,...(result?{result}:{})}
 }

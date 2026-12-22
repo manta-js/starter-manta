@@ -1,3 +1,12 @@
 "use client"
-import {CommercialPage} from "@/features/negotiation/screens"
-export function SalesProposalsPage(){return <CommercialPage kind="proposal" copy={{title:"Your proposals.",description:"Offers prepared for your company by your Manta account manager.",tableTitle:"Received offers",emptyTitle:"No proposals yet.",emptyDescription:"Your account manager’s offers will appear in this workspace."}}/>}
+import { CommercialPage } from "@/features/negotiation/screens"
+
+export function SalesProposalsPage() {
+  return <CommercialPage copy={{
+    title: "Proposals",
+    description: "Review proposals from your sales team and follow your requests for quotes or help.",
+    tableTitle: "Proposals and requests",
+    emptyTitle: "No proposals yet",
+    emptyDescription: "You can request a quote or ask for help from your cart.",
+  }} />
+}

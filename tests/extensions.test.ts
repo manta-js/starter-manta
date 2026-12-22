@@ -29,7 +29,7 @@ test("methods come from actual provider list; guests never receive bank and no f
 test("explicit extension protocol rejects upstream URLs and scopes Company credit", () => {
   assert.equal(
     extensionRequest("company_a", "creditCart", { cartId: "cart_a" }).path,
-    "/store/b2b/companies/company_a/carts/cart_a/credit"
+    "/store/b2b/carts/cart_a/credit"
   )
   assert.throws(() => extensionRequest("personal", "applyCredit", { cartId: "cart_a" }))
   assert.throws(() => extensionRequest("company_a", "bankOrder", { orderId: "../foreign" }))
@@ -123,7 +123,7 @@ test("Company grouped additions and strict Bank guard use only documented paths"
       ],
     }),
     {
-      path: "/store/b2b/companies/company_a/carts/cart_a/line-items",
+      path: "/store/b2b/carts/cart_a/line-items",
       method: "POST",
       body: {
         items: [
@@ -170,7 +170,7 @@ test('variant lots keep sibling variants independent and evaluate the final quan
  assert.throws(()=>variantQuantityState('variant_a',0,[],1))
 })
 test('variant lot batch requests preserve Company scope and accept only bounded native IDs',()=>{
- assert.deepEqual(extensionRequest('company_a','productRules',{variantIds:['variant_a','variant_b']}),{path:'/store/b2b/companies/company_a/purchase-rules',method:'GET',query:{variant_ids:['variant_a','variant_b']}})
+ assert.deepEqual(extensionRequest('company_a','productRules',{variantIds:['variant_a','variant_b']}),{path:'/store/b2b/purchase-rules',method:'GET',query:{variant_ids:['variant_a','variant_b']}})
  assert.throws(()=>extensionRequest('personal','productRules',{variantIds:['variant_a']}))
  for(const ids of [[],['variant_a','variant_a'],['../another'],Array.from({length:101},(_,i)=>'variant_'+i)]) assert.throws(()=>extensionRequest('company_a','productRules',{variantIds:ids}))
 })
@@ -186,6 +186,6 @@ test('generic Core discovery enables Lists and Approvals and rejects malformed c
 })
 
 test("Company Bank uses the checked Core payment path while personal Bank remains native",()=>{
- assert.deepEqual(extensionRequest("company_a","bankSession",{cartId:"cart_a",providerId:"pp_bank-transfer_bank"}),{path:"/store/b2b/companies/company_a/carts/cart_a/payment-sessions",method:"POST",body:{provider_id:"pp_bank-transfer_bank"}})
+ assert.deepEqual(extensionRequest("company_a","bankSession",{cartId:"cart_a",providerId:"pp_bank-transfer_bank"}),{path:"/store/b2b/carts/cart_a/payment-sessions",method:"POST",body:{provider_id:"pp_bank-transfer_bank"}})
  assert.deepEqual(extensionRequest("personal","bankSession",{cartId:"cart_a",providerId:"pp_bank-transfer_bank"}),{path:"/store/bank-transfers/carts/cart_a/payment-session",method:"POST",body:{provider_id:"pp_bank-transfer_bank"}})
 })

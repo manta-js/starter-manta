@@ -9,7 +9,7 @@ test("one add intent uses the native durable endpoint and retains its key across
  assert.equal(cartLineIntentId(intent),intent)
 })
 test("Company additions preserve the scoped route, batch and stable intent",()=>{
- assert.deepEqual(cartLineIntentRequest("cart_1",items,intent,"company_1"),{path:"/store/b2b/companies/company_1/carts/cart_1/line-item-intents",method:"POST",body:{intent_id:intent,items}})
+ assert.deepEqual(cartLineIntentRequest("cart_1",items,intent,"company_1"),{path:"/store/b2b/carts/cart_1/line-item-intents",method:"POST",body:{intent_id:intent,items}})
 })
 test("invalid intent, quantity and upstream path cannot become a cart write",()=>{
  for(const value of [undefined,"","not-an-intent",42])assert.throws(()=>cartLineIntentId(value))

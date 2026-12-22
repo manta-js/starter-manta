@@ -1,8 +1,8 @@
-export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_capabilities?:string[]; buyer_role?:"admin"|"employee" }
+export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_capabilities?:string[]; buyer_role?:"admin"|"member" }
 export type CompanyPage = { companies: Company[]; count: number }
-export function workspaceRole(value:unknown):"admin"|"employee" {
+export function workspaceRole(value:unknown):"admin"|"member" {
   if(value===undefined||value===null)return "admin"
-  if(value==="admin"||value==="employee")return value
+  if(value==="admin"||value==="member")return value
   throw new Error("Unknown Company role")
 }
 export async function listCompanyPages(

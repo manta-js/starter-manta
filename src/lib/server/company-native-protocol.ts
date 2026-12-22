@@ -1,5 +1,5 @@
 /** Explicit Company routes: the client never supplies an upstream URL. */
-export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"employee" }
+export type Company = { id: string; name: string; currency_code: string; buyer_id?:string; buyer_role?:"admin"|"member" }
 export type CompanyPage = { companies: Company[]; count: number }
 type Input = Record<string, unknown>
 type Request = {
@@ -33,9 +33,9 @@ function identifier(value: unknown): string {
     throw new Error("Identifiant invalide")
   return value
 }
-export function workspaceRole(value:unknown):"admin"|"employee" {
+export function workspaceRole(value:unknown):"admin"|"member" {
   if(value===undefined||value===null)return "admin"
-  if(value==="admin"||value==="employee")return value
+  if(value==="admin"||value==="member")return value
   throw new Error("Unknown Company role")
 }
 function quantity(value: unknown): number {
@@ -54,14 +54,15 @@ export function companyRequest(
   operation: string,
   input: Input,
 ): Request {
-  const base = `/store/b2b/companies/${identifier(companyId)}`
+  identifier(companyId)
+  const base = `/store/b2b`
   const cart = () => `${base}/carts/${identifier(input.cartId)}`
   switch (operation) {
     case "members":
     case "invitations":
       return { path: `${base}/${operation}`, method: "GET", query: page(input) }
     case "setMemberRole":
-      if(input.role!=="admin"&&input.role!=="employee")throw new Error("Choose a Company role")
+      if(input.role!=="admin"&&input.role!=="member")throw new Error("Choose a Company role")
       return {path:`${base}/buyers/${identifier(input.customerId)}/role`,method:"POST",body:{role:input.role}}
     case "inviteMember": {
       if (input.role !== undefined) throw new Error("Only an email address is needed to invite a colleague")
@@ -72,7 +73,7 @@ export function companyRequest(
     case "revokeInvitation":
       return {path: `${base}/invitations/${identifier(input.invitationId)}/${operation === "retryInvitation" ? "retry" : "revoke"}`, method: "POST", body: {}}
     case "company":
-      return { path: base, method: "GET" }
+      return { path: `${base}/company`, method: "GET" }
     case "search":
       return {path:`${base}/search`,method:"GET",query:{...page(input),region_id:identifier(input.region_id),sales_channel_id:identifier(input.sales_channel_id),q:String(input.q)}}
     case "catalog":
@@ -102,7 +103,7 @@ export function companyRequest(
         method: "GET",
         query: {
           fields:
-            "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+shipping_total,+tax_total",
+            "id,updated_at,*items,*items.variant,*items.product,*shipping_address,*billing_address,*shipping_methods,*payment_collection.payment_sessions,*credit_lines,*region,*promotions,+total,+subtotal,+item_subtotal,+shipping_subtotal,+shipping_total,+tax_total",
         },
       }
     case "createCart":

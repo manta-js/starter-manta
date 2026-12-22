@@ -33,7 +33,7 @@ export function createActions(context:ClientActionContext){
     go(`/business/${encodeURIComponent(id)}/catalog`)
   }
  return {loadRecoveryCarts,selectRecoveryCart,discardRecovery,acceptInvitation,switchCompany,
-    setMemberRole:async(customerId:string,role:"admin"|"employee")=>{await mutate("setMemberRole",{customerId,role})},
+    setMemberRole:async(customerId:string,role:"admin"|"member")=>{await mutate("setMemberRole",{customerId,role})},
     inviteMember: async (email:string) => (await mutate("inviteMember",{email})).result?.invitationUrl,
     retryInvitation: async (invitationId:string) => (await mutate("retryInvitation",{invitationId})).result?.invitationUrl,
     revokeInvitation: async (invitationId:string) => {await mutate("revokeInvitation",{invitationId})},

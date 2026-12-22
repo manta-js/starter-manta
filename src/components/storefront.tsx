@@ -1,5 +1,5 @@
 "use client"
-import {checkoutPlacementAllowed, placementBlockedMessage} from "@manta/features.client"
+import {checkoutPlacementAllowed} from "@manta/features.client"
 import {CartApprovalPanel} from "@manta/features.client"
 import {SaveToList} from "@manta/features.client"
 import Image from "next/image"
@@ -9,7 +9,7 @@ import {BankCartPanel, BankOrderPanel, CompanyCreditPanel, PurchaseNotice} from 
 import {CompanyDocuments} from "@manta/features.client"
 import {OrderDocumentsPanel} from "@manta/features.client"
 import {purchaseCheckoutAllowed} from "@manta/features.client"
-import {useState} from "react"
+import {useEffect, useEffectEvent, useRef, useState} from "react"
 import {useSearchParams} from "next/navigation"
 import {ArrowRight, ArrowUpRight, Check, Package, Truck} from "lucide-react"
 import {useDemo} from "@/lib/demo-store"
@@ -20,7 +20,8 @@ import {Badge} from "@/components/ui/badge"
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card"
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from "@/components/ui/accordion"
-import {RadioGroup, RadioGroupItem} from "@/components/ui/radio-group"
+import {CheckoutShipping} from "./checkout-shipping"
+import {CheckoutLayout, CheckoutSummary, CheckoutActions, CheckoutPayment} from "./checkout"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog"
 import {CartRecoveryWidget} from "@manta/features.client"
 import {Label} from "@/components/ui/label"
@@ -404,6 +405,51 @@ export function CheckoutPage() {
   const [reviewedInput, setReviewedInput] = useState("")
   const [shippingOption, setShippingOption] = useState("")
   const [country, setCountry] = useState("")
+  const formRef=useRef<HTMLFormElement>(null)
+  const [changes, setChanges]=useState(0)
+  const [preparing,setPreparing]=useState(false)
+  const [placing,setPlacing]=useState(false)
+  const destination=country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""
+  const canPrepare=!!demo.count&&!demo.recovery.pending&&!demo.guestOrderRecovery&&!!destination&&
+    (!creditDecisionNeeded||creditDecided)&&(demo.total===0||!!selectedPayment||!placementAllowed)
+  const checkoutReady=canPrepare&&!!reviewedInput&&demo.checkout.reviewed&&!!demo.checkout.reviewToken&&!formError
+  function invalidate() {
+    setReviewedInput("")
+    setFormError("")
+    setChanges(previous=>previous+1)
+  }
+  function checkoutInput(element:HTMLFormElement) {
+    const data=new FormData(element)
+    const field=(key:string)=>String(data.get(key)??"").trim()
+    return {
+      email:field("email"),name:field("name"),phone:field("phone"),
+      address:field("address"),postal:field("postal"),city:field("city"),
+      country:destination,providerId:selectedPayment,
+      ...(shippingOption?{shippingOptionId:shippingOption}:{})
+    }
+  }
+  // Compute a server-bound total after edits. Only the explicit submit can authorize payment.
+  const prepare=useEffectEvent(async()=>{
+    const element=formRef.current
+    if(!element||demo.busy||!element.checkValidity())return
+    const input=checkoutInput(element)
+    if(!input.name||!input.email||!input.address||!input.postal||!input.city||(demo.business&&!input.phone))return
+    const signature=JSON.stringify(input)
+    if(checkoutReady&&signature===reviewedInput)return
+    setPreparing(true)
+    try{
+      const result=await demo.prepareCheckout(input)
+      if(!result.snapshot.checkout.reviewed||!result.snapshot.checkout.reviewToken)throw new Error("The current delivery total could not be verified.")
+      setReviewedInput(signature)
+    }catch(error){
+      setFormError(error instanceof Error?error.message:"Unable to calculate delivery.")
+    }finally{setPreparing(false)}
+  })
+  useEffect(()=>{
+    if(!canPrepare||demo.busy||preparing||placing||formError)return
+    const timer=setTimeout(()=>void prepare(),450)
+    return ()=>clearTimeout(timer)
+  },[canPrepare,demo.busy,preparing,placing,formError,changes,destination,selectedPayment,shippingOption,demo.scope,demo.checkout.reviewed])
   if (demo.guestOrderRecovery) return (
     <div className={demo.business ? "space-y-4" : "page-width space-y-4 py-10 sm:py-12"}>
       <PageHeader compact={demo.business} title="Recover your order confirmation." />
@@ -430,17 +476,14 @@ export function CheckoutPage() {
       <PageHeader
         compact={demo.business}
         eyebrow={demo.company?.name ?? "Your Manta selection"}
-        title="The final details."
+        title="Checkout"
       />
-      <div className="grid items-start gap-8 xl:grid-cols-[1.1fr_1fr]">
+      <CheckoutLayout>
         <div className="space-y-6">
           <PurchaseNotice />
-          <CartApprovalPanel reviewed={!!reviewedInput&&demo.checkout.reviewed&&purchaseAllowed}/>
+          <CartApprovalPanel reviewed={!!checkoutReady&&purchaseAllowed}/>
           <CompanyCreditPanel key={demo.scope} />
-          {creditDecisionNeeded&&<Label className="flex items-center gap-3"><input type="checkbox" checked={creditDecided} onChange={event=>setCreditDecided(event.target.checked)}/>I have completed my Company credit selection before preparing payment.</Label>}
-          {methods.some(method=>method.id===selectedPayment&&method.kind==="test")&&<Notice title="Test payment">The selected native system provider records an order and does not charge a card.</Notice>}
-          {demo.total>0&&!methods.length&&<Notice title="Payment unavailable">No supported payment method is currently available for this region. Sign in to use Bank transfer when enabled.</Notice>}
-          {demo.total===0&&<Notice title={Number(demo.extensions.credit?.cart?.applied)>0?"Covered by Company credit":"No payment due"}>No additional payment session is required for this order.</Notice>}
+          {creditDecisionNeeded&&<Label className="flex items-center gap-3"><input type="checkbox" checked={creditDecided} onChange={event=>{setCreditDecided(event.target.checked);invalidate()}}/>I have completed my Company credit selection before preparing payment.</Label>}
           <Card className="shadow-none">
             <CardHeader>
               <CardTitle>Contact and delivery</CardTitle>
@@ -450,30 +493,31 @@ export function CheckoutPage() {
               <form
                 id="checkout-form"
                 className="grid gap-5"
-                onChange={() => setReviewedInput("")}
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const form = new FormData(e.currentTarget)
-                  setFormError("")
-                  const input = { providerId:selectedPayment, email: String(form.get("email")).trim(), name: String(form.get("name")).trim(), address: String(form.get("address")).trim(), postal: String(form.get("postal")).trim(), city: String(form.get("city")).trim(), country: country || demo.checkout.delivery?.country || demo.countries[0]?.code || "", phone: String(form.get("phone") ?? "").trim(), ...(shippingOption ? { shippingOptionId: shippingOption } : {}) }
-                  const signature = JSON.stringify(input)
-                  const intent = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")
-                  try {
-                    if (intent === "place") {
-                      if (!purchaseAllowed) throw new Error("Meet the Company order minimum and product quantities before placing the order.")
-                      if(!placementAllowed)throw new Error(placementBlockedMessage)
-                      if (!demo.checkout.reviewed || !demo.checkout.reviewToken || reviewedInput !== signature) throw new Error("Review your current delivery details and total before placing this order.")
-                      await demo.placeOrder({ ...input, reviewToken: demo.checkout.reviewToken })
-                    } else {
-                      setReviewedInput("")
-                      await demo.prepareCheckout(input)
-                      setReviewedInput(signature)
-                    }
+                ref={formRef}
+                onChange={event=>{
+                  if(event.target instanceof HTMLInputElement && event.target.type!=="radio") {
+                    setShippingOption("")
+                    invalidate()
                   }
-                  catch (error) { setFormError(error instanceof Error ? error.message : "Unable to prepare this order.") }
+                }}
+                onSubmit={async event=>{
+                  event.preventDefault()
+                  if(!checkoutReady||placing||preparing||demo.busy||!purchaseAllowed||!placementAllowed)return
+                  const input=checkoutInput(event.currentTarget)
+                  if(!demo.checkout.reviewToken||JSON.stringify(input)!==reviewedInput){
+                    invalidate()
+                    return
+                  }
+                  setPlacing(true)
+                  try{
+                    await demo.placeOrder({...input,reviewToken:demo.checkout.reviewToken})
+                  }catch(error){
+                    setFormError(error instanceof Error?error.message:"Unable to place this order.")
+                    setPlacing(false)
+                  }
                 }}
               >
-                <fieldset disabled={demo.busy} className="contents">
+                <fieldset disabled={demo.busy||preparing||placing} className="contents">
                 <Field
                   id="checkout-email"
                   readOnly={demo.cartLocked}
@@ -534,7 +578,7 @@ export function CheckoutPage() {
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="checkout-country">Country</Label>
-                  <Select value={country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setReviewedInput("") }} name="country" disabled={demo.busy||demo.cartLocked}>
+                  <Select value={country || demo.checkout.delivery?.country || demo.countries[0]?.code || ""} onValueChange={(value) => { setCountry(value); setShippingOption(""); invalidate() }} name="country" disabled={demo.busy||demo.cartLocked}>
                     <SelectTrigger id="checkout-country" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -544,95 +588,24 @@ export function CheckoutPage() {
                   </Select>
                 </div>
                 <Separator />
-                <div className="space-y-3">
-                  <Label>Payment</Label>
-                  <RadioGroup value={selectedPayment} onValueChange={value=>{setPayment(value);setReviewedInput("")}} disabled={demo.total===0||demo.extensions.paymentPrepared}>
-                    {methods.map(method=><div key={method.id} className="flex items-center gap-3 rounded-md border p-4"><RadioGroupItem value={method.id} id={`payment-${method.id}`}/><Label htmlFor={`payment-${method.id}`} className="font-normal">{method.label}</Label></div>)}
-                  </RadioGroup>
-                </div>
-                {!!demo.checkout.shippingOptions.length && <div className="grid gap-2">
-                  <Label htmlFor="checkout-shipping">Delivery method</Label>
-                  <Select value={shippingOption || demo.checkout.selectedShippingOptionId || ""} onValueChange={(value) => { setShippingOption(value); setReviewedInput("") }} disabled={demo.busy||demo.cartLocked}>
-                    <SelectTrigger id="checkout-shipping" className="w-full"><SelectValue placeholder="Choose delivery" /></SelectTrigger>
-                    <SelectContent>{demo.checkout.shippingOptions.map((option) => <SelectItem key={option.id} value={option.id}>{option.name}{option.amount == null ? "" : ` · ${money(option.amount)}`}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>}
-                {formError && <Notice title="Order not placed">{formError}</Notice>}
-                <Button type="submit" value="review" size="lg" variant="outline" className="w-full" disabled={demo.busy || !demo.countries.length || (demo.total>0&&!selectedPayment&&placementAllowed) || (creditDecisionNeeded&&!creditDecided)}>
-                  Review order
-                </Button>
-                {reviewedInput && demo.checkout.reviewed && <Notice title="Review your order">Check the delivery method, tax and total shown before placing your order.</Notice>}
-                <Button type="submit" value="place" size="lg" className="w-full" disabled={demo.busy || !reviewedInput || !demo.checkout.reviewed || !demo.checkout.reviewToken || !purchaseAllowed || !placementAllowed}>
-                  Place order
-                  <ArrowRight />
-                </Button>
+                {!!demo.checkout.shippingOptions.length&&<CheckoutShipping title="Delivery method" name="checkout-shipping" options={demo.checkout.shippingOptions}
+                  disabled={demo.busy||demo.cartLocked} money={money} selected={[shippingOption||demo.checkout.selectedShippingOptionId||""]}
+                  onSelect={value=>{setShippingOption(value);invalidate()}}/>}
+                <CheckoutPayment methods={methods} value={selectedPayment} disabled={demo.extensions.paymentPrepared} total={demo.total} credit={Number(demo.extensions.credit?.cart?.applied)>0} onChange={value=>{setPayment(value);invalidate()}}/>
+                {formError&&<Notice title="Order not placed">{formError}
+                  <Button type="button" variant="outline" onClick={invalidate}>Recalculate total</Button>
+                </Notice>}
+                {preparing&&<p role="status">Calculating delivery and taxes…</p>}
+                <CheckoutActions placeDisabled={!checkoutReady||demo.busy||preparing||placing||!purchaseAllowed||!placementAllowed}
+                  placeLabel={placing?"Placing order…":undefined}/>
                 </fieldset>
               </form>
             </CardContent>
           </Card>
           {methods.some(method=>method.id===selectedPayment&&method.kind==="bank")&&<BankCartPanel />}
         </div>
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>
-              Your selection
-              <Badge variant="secondary" className="ml-2">
-                {demo.count}
-              </Badge>
-            </CardTitle>
-            <CardDescription>{demo.company?.name ?? "Personal shopping"}</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-6">
-            {!reviewedInput && <Notice>Delivery, tax and total are provisional until you review the order.</Notice>}
-            {demo.lines.map((line) => {
-              const p = demo.productById(line.productId)
-              return (
-                (
-                  <div
-                    key={line.id ?? `${line.productId}-${line.variantId ?? line.size}`}
-                    className="grid grid-cols-[64px_1fr_auto] items-center gap-3"
-                  >
-                    <div className="aspect-[4/5] overflow-hidden bg-muted">
-                      {p && <ProductPhoto product={p} variantId={line.variantId} />}
-                    </div>
-                    <div>
-                      <p className="font-medium">{p?.name ?? line.productId}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {line.size} · {line.quantity} items
-                      </p>
-                    </div>
-                    <p className="whitespace-nowrap">{line.total == null ? "—" : money(line.total)}</p>
-                  </div>
-                )
-              )
-            })}
-            <Separator />
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">
-                  Subtotal
-                </span>
-                <span>{money(demo.subtotal)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Delivery</span>
-                <span>{money(demo.shipping)}</span>
-              </div>
-              {(demo.business || demo.tax !== 0) && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tax</span>
-                  <span>{money(demo.tax)}</span>
-                </div>
-              )}
-              <Separator />
-              <div className="flex justify-between text-base font-medium">
-                <span>Total</span>
-                <span>{money(demo.total)}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <CheckoutSummary lines={demo.lines} money={money} provisional={!checkoutReady} total={demo.total} subtotal={demo.subtotal} shipping={demo.shipping} tax={demo.business||demo.tax!==0?demo.tax:undefined}/>
+      </CheckoutLayout>
     </div>
   )
 }
@@ -696,12 +669,13 @@ export function OrderDetailPage({ id }: { id: string }) {
           <Card className="shadow-none">
             <CardHeader>
               <Package className="size-5" />
-              <CardTitle>
-                Delivery: {order.fulfillmentStatus?.replaceAll("_", " ") ?? "Not available"}
-              </CardTitle>
+              <CardTitle>{order.fulfillmentStatus === "not_fulfilled" ? "Awaiting shipment" : order.fulfillmentStatus?.replaceAll("_", " ") || "Delivery status unavailable"}</CardTitle>
               <CardDescription className="leading-relaxed">
-                Payment: {order.paymentStatus ?? "Not available"}. Delivery and payment statuses are reported separately from the order status.
+                {order.paymentStatus === "not_paid" ? "Payment pending" : order.paymentStatus === "authorized" ? "Payment authorized" : "Payment · " + (order.paymentStatus?.replaceAll("_", " ") || "Status unavailable")}
               </CardDescription>
+              {order.paymentStatus === "not_paid" && demo.commercial.some(record=>record.company===demo.scope && record.orderId===order.id) && (
+                <p className="text-sm">No payment was taken at checkout. Contact your sales team to arrange payment for order #{order.displayId ?? order.id}.</p>
+              )}
             </CardHeader>
           </Card>
           <Button asChild variant="outline">

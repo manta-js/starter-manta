@@ -4,7 +4,7 @@ import {serverFixture} from "./server-fixture.ts"
 type Options={personal:boolean;company:boolean;templates:boolean}
 const intentId="7a709f2d-c918-47c9-a921-a998c23e7eef"
 async function fixture(lists:Options,sourceScope:"personal"|"company"|"template"="company"){
- const calls:{path:string;method:string}[]=[],jar=new Map<string,string>(),base="/store/b2b/companies/company_a"
+ const calls:{path:string;method:string}[]=[],jar=new Map<string,string>(),base="/store/b2b"
  const cart={id:"cart_a",items:[],total:0,subtotal:0,tax_total:0,shipping_total:0,currency_code:"eur"}
  const record={id:"list_a",scope:sourceScope,title:"Owned selection",items:[]}
  const loaded=await serverFixture({mode:"mixed",backend:"http://lists.test",key:"pk_native",region:"region_a",channel:"channel_a",secret:"lists-fixture-secret-with-32-characters",secure:false},["lists"],{

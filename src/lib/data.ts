@@ -2,7 +2,7 @@ export type Mode = "b2c" | "mixed" | "b2b"
 export type CompanyId = string
 export type Scope = "personal" | CompanyId
 export type AccountState = "ready" | "empty" | "loading" | "error" | "revoked"
-export type CartLine = { productId: string; size: string; quantity: number; id?: string; variantId?: string; unitPrice?: number; total?: number }
+export type CartLine = { thumbnail?: string; title?: string; productId: string; size: string; quantity: number; id?: string; variantId?: string; unitPrice?: number; total?: number }
 export type Address = {
   name: string
   street: string
@@ -47,6 +47,7 @@ export type CommercialMessage = { id: string; text: string; author_type: string;
 export type CommercialMessagePage = { messages: CommercialMessage[]; count: number; offset: number; limit: number }
 export type CommercialRecord = {
   deliveryDeferred?: boolean
+  acceptedTotal?:number
   displayId?: string
   id: string
   company: CompanyId
@@ -66,7 +67,14 @@ export type CommercialRecord = {
   placementActions?: string[]
   placement?: {state:string;resumeAvailable:boolean;finalizationAvailable:boolean;orderId?:string}
   messages?: { id: string; text: string; author_type: string; created_at?: string }[]
-  history?: { action: string; revision?: number; created_at?: string; message?: string }[]
+  history?: {
+    action: string
+    revision?: number
+    created_at?: string
+    message?: string
+    snapshot?: { lines: CartLine[]; currency: string; total?: number; shipping?: number; tax?: number; discount?: number }
+  }[]
+  messagesEnabled?: boolean
   conversationActions?: string[]
   negotiationStatus?: string
   paymentOptions?: unknown[]

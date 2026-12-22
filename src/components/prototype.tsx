@@ -1,6 +1,6 @@
 "use client"
 
-import {QuotationPage, SalesProposalsPage, ApprovalsPage, ApprovalLanding} from "@manta/features.client"
+import {SalesProposalsPage, ApprovalsPage, ApprovalLanding} from "@manta/features.client"
 import {ListsPage} from "@manta/features.client"
 import {Suspense} from "react"
 import {usePathname} from "next/navigation"
@@ -88,8 +88,7 @@ function Router() {
   else if (composition.plugins.includes("lists" as never) && ((business && section === "lists" && composition.lists.company) || (!business && section === "wishlist" && composition.lists.personal) || (business && section === "product-lists" && composition.lists.templates))) content = <ListsPage key={`${demo.scope}-${section}-${productId||"index"}`} id={productId} templatesPage={section==="product-lists"} />
   else if (business && section === "settings") content = <CompanyAccount />
   else if (business && section === "reorder") content = <ReorderPage key={demo.company?.id} />
-  else if (composition.plugins.includes("quotation" as never) && business && section === "quotes") content = <QuotationPage />
-  else if (composition.plugins.includes("sales-proposals" as never) && business && section === "proposals") content = <SalesProposalsPage />
+  else if (composition.plugins.includes("sales-proposals" as never) && business && demo.salesProposals && section === "sales-proposals") content = <SalesProposalsPage />
   else if (business && section === "team") content = <TeamPage key={demo.company?.id} />
   else if (business && section === "addresses") content = <AddressPage />
   else if (section === "journal") content = <JournalPage storyId={segments[1]} />

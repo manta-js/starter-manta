@@ -7,7 +7,8 @@ const money=(value:unknown)=>{if(typeof value!=="string"||!/^(0|[1-9][0-9]{0,27}
 const currency=(value:unknown)=>{if(typeof value!=="string"||!/^[a-z]{3}$/.test(value))throw new Error("Choose a native currency code");return value}
 export function approvalRequest(scope:string,operation:string,input:Input={}):Request{
  if(scope==="personal")throw new Error("Choose a Company workspace")
- const base=`/store/b2b/companies/${id(scope)}`
+ id(scope)
+ const base="/store/b2b"
  const page=()=>{const offset=input.offset??0;if(!Number.isSafeInteger(offset)||Number(offset)<0||Number(offset)>100000)throw new Error("Invalid approval page");return{limit:20,offset:Number(offset)}}
  switch(operation){
   case "index":{
@@ -34,7 +35,7 @@ export function approvalRequest(scope:string,operation:string,input:Input={}):Re
 export function readCartApproval(value:unknown):CartApprovalStatus{
  if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Approval status is unavailable")
  const row=value as Record<string,unknown>
- if(!["admin","employee"].includes(String(row.role))||typeof row.can_place!=="boolean"||typeof row.approval_required!=="boolean"||typeof row.period!=="string"||!Number.isFinite(Date.parse(row.period)))throw new Error("Invalid approval status")
+ if(!["admin","member"].includes(String(row.role))||typeof row.can_place!=="boolean"||typeof row.approval_required!=="boolean"||typeof row.period!=="string"||!Number.isFinite(Date.parse(row.period)))throw new Error("Invalid approval status")
  id(row.buyer_id);currency(row.currency_code);money(row.amount);money(row.committed);money(row.reserved)
  if(row.role==="admin"){if(row.limit!==null||row.remaining!==null)throw new Error("Invalid Admin allowance")}
  else{money(row.limit);money(row.remaining)}

@@ -1,5 +1,5 @@
 "use client"
-import {quoteAccountMetric, proposalAccountMetric, ProposalAccountHighlights} from "@manta/features.client"
+import {proposalAccountMetric, ProposalAccountHighlights} from "@manta/features.client"
 import {BusinessAdmissionStatus, BusinessIdentityAccount, BusinessAccountAction} from "@manta/features.client"
 import Link from "next/link"
 import {useState} from "react"
@@ -120,10 +120,10 @@ export function Overview() {
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
         {[
           { label: "Orders", value: orders.length, detail: "In this account" },
-          quoteAccountMetric(demo.commercial,demo.scope,demo.business)??{
+          {
             label:"Items ordered",value:orders.reduce((n,o)=>n+o.lines.reduce((a,l)=>a+l.quantity,0),0),detail:"Across the collection",
           },
-          proposalAccountMetric(demo.commercial,demo.scope,demo.business)??{
+          proposalAccountMetric(demo.commercial,demo.scope,demo.business && demo.salesProposals)??{
             label:"Last order",value:orders.length?date(orders[0].date).split(" ").slice(0,2).join(" "):"—",detail:"Most recent",
           },
         ].map((stat) => (

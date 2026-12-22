@@ -1,4 +1,5 @@
 "use client"
+import {proposalAccountMetric} from "@manta/features.client"
 import {composition} from "@manta/manifest"
 import Link from "next/link"
 import {type ReactNode} from "react"
@@ -82,14 +83,14 @@ function WorkspaceSwitcher() {
 function WorkspaceNavigation() {
   const demo = useDemo()
   const { setOpenMobile } = useSidebar()
+  const reviewCount = proposalAccountMetric(demo.commercial, demo.scope, demo.business && demo.salesProposals)?.value ?? 0
   const links = [
     { path: "/catalog", label: "Catalog", icon: Package },
     { path: "/reorder", label: "Reorder", icon: Repeat2 },
     ...(composition.plugins.includes("lists" as never)&&composition.lists.company?[{path:"/lists",label:"Company lists",icon:FileText}]:[]),
     ...(composition.plugins.includes("lists" as never)&&composition.lists.templates?[{path:"/product-lists",label:"Product lists",icon:FileText}]:[]),
     { path: "/orders", label: "Orders", icon: Package },
-    ...(composition.plugins.includes("quotation" as never) ? [{ path: "/quotes", label: "Quotes", icon: FileText }] : []),
-    ...(composition.plugins.includes("sales-proposals" as never) ? [{ path: "/proposals", label: "Proposals", icon: Handshake }] : []),
+    ...(composition.plugins.includes("sales-proposals" as never) && demo.salesProposals ? [{ path: "/sales-proposals", label: "Proposals", icon: Handshake }] : []),
     { path: "/settings", label: "Company account", icon: Building2 },
     { path: "/team", label: "Team", icon: Users },
     ...(composition.plugins.includes("approvals" as never)?[{path:"/approvals",label:"Approvals",icon:FileText}]:[]),
@@ -113,10 +114,20 @@ function WorkspaceNavigation() {
               <Link
                 href={href}
                 onClick={() => setOpenMobile(false)}
+                aria-description={path === "/sales-proposals" && reviewCount > 0 ? `${reviewCount} ready for review` : undefined}
                 aria-current={active ? "page" : undefined}
               >
                 <Icon className="size-4" />
                 <span>{label}</span>
+                {path === "/sales-proposals" && reviewCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="proposal-review-count"
+                    className={`ms-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums ${active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground"}`}
+                  >
+                    {reviewCount > 99 ? "99+" : reviewCount}
+                  </span>
+                )}
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -137,8 +148,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         reorder: "Reorder",
         lists: "Lists",
         orders: "Orders",
-        quotes: "Quotes",
-        proposals: "Proposals",
+        "sales-proposals": "Proposals",
         settings: "Company account",
         team: "Team",
         approvals: "Approvals",

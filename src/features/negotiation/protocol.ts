@@ -5,9 +5,9 @@ function identifier(value: unknown): string {
     throw new Error("Identifiant invalide")
   return value
 }
-export function workspaceRole(value:unknown):"admin"|"employee" {
+export function workspaceRole(value:unknown):"admin"|"member" {
   if(value===undefined||value===null)return "admin"
-  if(value==="admin"||value==="employee")return value
+  if(value==="admin"||value==="member")return value
   throw new Error("Unknown Company role")
 }
 function revision(value: unknown): number {
@@ -28,23 +28,26 @@ function page(input: Input) {
   }
 }
 export function request(companyId:string,operation:string,input:Input):Request|undefined{
- const base=`/store/b2b/companies/${identifier(companyId)}`
- const negotiation=()=>`${base}/quotes/${identifier(input.negotiationId)}`
+ identifier(companyId)
+ const base = `/store/b2b`
+ const negotiation=()=>`${base}/sales-proposals/${identifier(input.negotiationId)}`
  switch(operation){
     case "offerDelivery":
-      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"GET"}
+      return {path:`${base}/sales-proposals/${identifier(input.negotiationId)}/checkout-delivery`,method:"GET"}
     case "setOfferDelivery": {
       const address=input.shippingAddressId===undefined?undefined:identifier(input.shippingAddressId)
+      const phone=input.shippingPhone
+      if(phone!==undefined&&(!address||typeof phone!=="string"||!phone.trim()||phone.length>100))throw new Error("Choose an address and enter a delivery phone number")
       const option=input.shippingOptionId===undefined?undefined:identifier(input.shippingOptionId)
       const options=input.shippingOptionIds===undefined?undefined:input.shippingOptionIds
       if(options!==undefined&&(!Array.isArray(options)||!options.length||options.length>20||new Set(options).size!==options.length||option))throw new Error("Choose one native delivery method per shipment")
       const nativeOptions=options===undefined?undefined:(options as unknown[]).map(identifier)
       if(!address&&!option&&!nativeOptions)throw new Error("Choose a company address or delivery method")
-      return {path:`${base}/propositions/${identifier(input.negotiationId)}/checkout-delivery`,method:"POST",body:{revision:revision(input.revision),draft_version:revision(input.draftVersion),...(address?{shipping_address_id:address}:{}),...(option?{shipping_option_id:option}:{}),...(nativeOptions?{shipping_option_ids:nativeOptions}:{})}}
+      return {path:`${base}/sales-proposals/${identifier(input.negotiationId)}/checkout-delivery`,method:"POST",body:{revision:revision(input.revision),draft_version:revision(input.draftVersion),...(address?{shipping_address_id:address}:{}),...(phone?{shipping_phone:phone}:{}),...(option?{shipping_option_id:option}:{}),...(nativeOptions?{shipping_option_ids:nativeOptions}:{})}}
     }
 
     case "negotiations":
-      return { path: `${base}/quotes`, method: "GET", query: page(input) }
+      return { path: `${base}/sales-proposals`, method: "GET", query: page(input) }
     case "negotiation":
       return { path: negotiation(), method: "GET" }
     case "acceptNegotiation":
@@ -52,7 +55,7 @@ export function request(companyId:string,operation:string,input:Input):Request|u
       return {
         path: `${negotiation()}/${operation === "acceptNegotiation" ? "accept" : "confirm"}`,
         method: "POST",
-        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}) },
+        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}), ...(operation==="placeNegotiation"&&input.providerId!==undefined?{provider_id:identifier(input.providerId)}:{}) },
       }
     case "cancelNegotiation":
     case "rejectNegotiation": {
@@ -77,15 +80,6 @@ export function request(companyId:string,operation:string,input:Input):Request|u
       }
     case "negotiationMessages":
       return {path: `${negotiation()}/messages`, method: "GET", query: page(input)}
-    case "sendNegotiationMessage":
-      return {
-        path: `${negotiation()}/messages`,
-        method: "POST",
-        body: {
-          revision: revision(input.revision),
-          text: message(input.message, true),
-        },
-      }
  default:return undefined
  }
 }

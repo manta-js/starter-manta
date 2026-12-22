@@ -6,7 +6,7 @@ import {request} from "./protocol"
 const api=(ctx:FeatureContext,operation:string,values:Record<string,unknown>={})=>{
  let resource;try{resource=request(ctx.scope,operation,values)}catch(error){throw new CommerceError(error instanceof Error?error.message:"Invalid feature request",400)}
  if(!resource)throw new CommerceError("Unsupported feature operation",400)
- return ctx.fetchMedusa(resource.path,resource.method,resource.body,resource.query)
+ return ctx.fetchMedusa(resource.path,resource.method,resource.body,resource.query,{scope:ctx.scope})
 }
 export const feature:ServerFeature={id:"bank-transfer",
  paymentMethods(response,authenticated){if(!authenticated)return [];return array(response.payment_providers).flatMap(provider=>typeof provider.id==="string"&&provider.id.startsWith("pp_bank-transfer_")?[{id:provider.id,label:"Bank transfer",kind:"bank" as const}]:[])},

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { companyRequest, listCompanyResourcePages } from '../src/lib/server/company-protocol.ts'
 
 test('every company buyer can use explicit team routes with an automatic Member invitation', () => {
-  assert.deepEqual(companyRequest('company_a','members',{offset:100,limit:100}), {path:'/store/b2b/companies/company_a/members',method:'GET',query:{limit:100,offset:100}})
-  assert.deepEqual(companyRequest('company_a','inviteMember',{email:'Buyer@example.com'}), {path:'/store/b2b/companies/company_a/invitations',method:'POST',body:{email:'Buyer@example.com'}})
-  assert.deepEqual(companyRequest('company_a','retryInvitation',{invitationId:'inv_a'}), {path:'/store/b2b/companies/company_a/invitations/inv_a/retry',method:'POST',body:{}})
-  assert.deepEqual(companyRequest('company_a','revokeInvitation',{invitationId:'inv_a'}), {path:'/store/b2b/companies/company_a/invitations/inv_a/revoke',method:'POST',body:{}})
+  assert.deepEqual(companyRequest('company_a','members',{offset:100,limit:100}), {path:'/store/b2b/members',method:'GET',query:{limit:100,offset:100}})
+  assert.deepEqual(companyRequest('company_a','inviteMember',{email:'Buyer@example.com'}), {path:'/store/b2b/invitations',method:'POST',body:{email:'Buyer@example.com'}})
+  assert.deepEqual(companyRequest('company_a','retryInvitation',{invitationId:'inv_a'}), {path:'/store/b2b/invitations/inv_a/retry',method:'POST',body:{}})
+  assert.deepEqual(companyRequest('company_a','revokeInvitation',{invitationId:'inv_a'}), {path:'/store/b2b/invitations/inv_a/revoke',method:'POST',body:{}})
   assert.throws(()=>companyRequest('company_a','inviteMember',{email:'invalid'}))
   assert.throws(()=>companyRequest('company_a','revokeInvitation',{invitationId:'../inv'}))
 })
@@ -27,7 +27,7 @@ test('native recovery separates a reset token from normal customer authenticatio
 })
 
 test('commercial history includes explicit pagination for Core offers',()=> {
-  assert.deepEqual(companyRequest('company_a','negotiations',{offset:100,limit:100}),{path:'/store/b2b/companies/company_a/quotes',method:'GET',query:{limit:100,offset:100}})
+  assert.deepEqual(companyRequest('company_a','negotiations',{offset:100,limit:100}),{path:'/store/b2b/sales-proposals',method:'GET',query:{limit:100,offset:100}})
 })
 
 test('Core settings control mixed and private access while B2C stays native', async()=> {
@@ -76,8 +76,8 @@ test('invitations always create Members and role changes are separate requests',
  const email='Buyer@example.com'
  for(const request of [companyRequest,nativeRequest]){
    assert.deepEqual(request('company_a','inviteMember',{email}).body,{email})
-   for(const role of ['admin','employee']){
-     assert.deepEqual(request('company_a','setMemberRole',{customerId:'customer_b',role}),{path:'/store/b2b/companies/company_a/buyers/customer_b/role',method:'POST',body:{role}})
+   for(const role of ['admin','member']){
+     assert.deepEqual(request('company_a','setMemberRole',{customerId:'customer_b',role}),{path:'/store/b2b/buyers/customer_b/role',method:'POST',body:{role}})
      assert.throws(()=>request('company_a','inviteMember',{email,role}))
    }
    assert.throws(()=>request('company_a','setMemberRole',{customerId:'../other',role:'admin'}))
@@ -95,6 +95,6 @@ test('team management uses Admin and Member, without an invitation selector or p
  assert.match(team,/Make Member/)
  assert.doesNotMatch(team,/invite-role|inviteRole|Employee/)
  for(const file of ['components/approvals.tsx','components/draft-placement.tsx']){
-   assert.doesNotMatch(source(file),/Order placement unavailable|demo\.company\?\.role==="employee"/)
+   assert.doesNotMatch(source(file),/Order placement unavailable|demo\.company\?\.role==="member"/)
  }
 })

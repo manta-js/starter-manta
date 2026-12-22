@@ -25,7 +25,7 @@ export function createActions(context:ClientActionContext){
       if(!reply.result?.offerDelivery)throw new Error("Delivery checkout is unavailable")
       return reply.result.offerDelivery
     },
-    setOfferDelivery:async(id:string,observed:OfferDelivery,selection:{shippingAddressId?:string;shippingOptionId?:string;shippingOptionIds?:string[]}):Promise<OfferDelivery>=>{
+    setOfferDelivery:async(id:string,observed:OfferDelivery,selection:{shippingAddressId?:string;shippingPhone?:string;shippingOptionId?:string;shippingOptionIds?:string[]}):Promise<OfferDelivery>=>{
       const requestedScope=getScope(),reply=await mutate("setOfferDelivery",{id,revision:observed.revision,draftVersion:observed.draftVersion,...selection})
       if(requestedScope!==getScope())throw new Error("The Company workspace has changed")
       if(!reply.result?.offerDelivery)throw new Error("Delivery could not be confirmed. Refresh before trying again.")
@@ -38,12 +38,27 @@ export function createActions(context:ClientActionContext){
       if (!page?.messages || page.count === undefined || page.offset === undefined || page.limit === undefined) throw new Error("Message history is unavailable")
       return {messages:page.messages,count:page.count,offset:page.offset,limit:page.limit}
     },
-    respondNegotiation: async (id: string, operation: "reviseNegotiation" | "sendNegotiationMessage" | "cancelNegotiation", observedRevision: number, message?: string) => {
+    respondNegotiation: async (id: string, operation: "reviseNegotiation" | "cancelNegotiation", observedRevision: number, message?: string) => {
       try { await mutate(operation, {id, revision: observedRevision, ...(message?.trim() ? {message:message.trim()} : {})}) }
       catch (failure) { await refresh().catch(() => {}); throw failure }
     },
-    placeOffer:async(id:string,revision:number)=>{
-      const requestedScope=getScope(),reply=await mutate("placeOffer",{id,revision})
+    placeOffer:async(id:string,revision:number,review?:{delivery:OfferDelivery|null;total:number},providerId?:string)=>{
+      const requestedScope=getScope()
+      if(review){
+        if(review.total>0&&providerId!=="pp_system_default")throw new Error("Choose an available payment method before ordering.")
+        const original=current?.commercial.find(r=>r.id===id)
+        const delivery=review.delivery
+        if(!original||original.company!==requestedScope||original.revision!==revision||!original.allowedActions?.includes("accept")||original.paymentOptions?.length||
+          (original.deliveryDeferred? !delivery?.ready||delivery.revision!==revision||delivery.orderId!==original.draftOrderId||delivery.total!==review.total : original.total!==review.total))
+          throw new Error("The proposal has changed. Check the latest total before ordering.")
+        const reply=await mutate("updateRecord",{id,status:"Accepted",revision,...(original.deliveryDeferred?{draftVersion:delivery?.draftVersion}:{})})
+        const accepted=reply.snapshot.commercial.find(r=>r.id===id)
+        if(getScope()!==requestedScope||accepted?.company!==requestedScope||accepted.revision!==revision||!accepted.acceptance?.id||accepted.acceptance.revision!==revision||accepted.draftOrderId!==original.draftOrderId||accepted.status!=="Accepted"||accepted.orderId||
+           (accepted.acceptedTotal??accepted.total)!==review.total||accepted.paymentOptions?.length||!accepted.placementActions?.includes("place")||
+           (accepted.placement&&!["none","not_started"].includes(accepted.placement.state)))
+          throw new Error("Check this proposal again before placing your order. Its terms or ordering permissions have changed.")
+      }
+      const reply=await mutate("placeOffer",{id,revision,providerId})
       if(getScope()!==requestedScope)throw new Error("Your workspace changed. Open the purchase in the current Company.")
       if(reply.result?.orderId)go(href(`/orders/${encodeURIComponent(reply.result.orderId)}`))
       return reply.result

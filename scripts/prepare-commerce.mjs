@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { readdir, mkdir, writeFile, rename, rm } from "node:fs/promises"
 import { resolve, join } from "node:path"
 
-export const pluginIds = Object.freeze(["quotation", "sales-proposals", "company-credit", "lists", "sales-representative", "bank-transfer", "documents", "approvals", "purchase-rules"])
+export const pluginIds = Object.freeze(["sales-proposals", "company-credit", "lists", "sales-representative", "bank-transfer", "documents", "approvals", "purchase-rules"])
 export function validateConfig(value) {
   const object = input => input !== null && typeof input === "object" && !Array.isArray(input)
   if(value === undefined)return {commerceMode:"b2c",plugins:[],lists:{personal:false,company:false,templates:false}}
@@ -18,8 +18,7 @@ export function validateConfig(value) {
   return {commerceMode:value.commerce.mode==="b2b_only"?"b2b":"mixed", plugins, lists:{personal:enabled && (value.lists?.personal ?? true), company:enabled && (value.lists?.company ?? true), templates:enabled && (value.lists?.templates ?? true)}}
 }
 const slots = {
-  quotation: {QuoteRequest:"@/features/quotation/quote-request",QuotationPage:"@/features/quotation/client"},
-  "sales-proposals": {SalesProposalsPage:"@/features/sales-proposals/client"},
+  "sales-proposals": {QuoteRequest:"@/features/sales-proposals/quote-request",SalesProposalsPage:"@/features/sales-proposals/client"},
   "company-credit": {CompanyCreditPanel:"@/features/company-credit/panels"},
   lists:{ListsPage:"@/components/lists",SaveToList:"@/components/lists"},
   "bank-transfer": {BankCartPanel:"@/features/bank-transfer/panels",BankOrderPanel:"@/features/bank-transfer/panels"},
@@ -47,31 +46,30 @@ async function generateCommerce(value,root) {
   const businessSlots={CartRecoveryWidget:"@/components/recovery",BusinessRegistrationPage:"@/features/business/access",BusinessInvitationPage:"@/features/business/access",BusinessAccessLink:"@/features/business/access",BusinessAdmissionStatus:"@/features/business/personal-access",BusinessIdentityAccount:"@/features/business/personal-access",BusinessAccountAction:"@/features/business/personal-access",WorkspaceDialog:"@/features/business/workspace-ui",BusinessWorkspaceButton:"@/features/business/workspace-ui",BusinessShell:"@/features/business/shell",CompanyAccount:"@/features/business/accounts",OrdersPage:"@/features/business/accounts",ReorderPage:"@/features/business/accounts",TeamPage:"@/features/business/accounts"}
   for(const [name,path] of Object.entries(businessSlots))client.push(config.commerceMode!=="b2c" ? `export {${name}} from "${path}"` : `export const ${name}:typeof import("${path}").${name}=()=>null as unknown as ReturnType<typeof import("${path}").${name}>`)
   client.push(config.plugins.includes("purchase-rules") ? 'export {variantQuantityState,purchaseCheckoutAllowed} from "@/features/purchase-rules/client"' : 'export {variantQuantityState} from "@/lib/native-quantity"\nexport const purchaseCheckoutAllowed:(purchase?:import("@/lib/extensions").PurchaseView)=>boolean = ()=>true')
-  client.push(config.plugins.includes("quotation") ? 'export {quoteAccountMetric} from "@/features/quotation/account"' : 'export const quoteAccountMetric:typeof import("@/features/quotation/account").quoteAccountMetric=()=>undefined')
   client.push(config.plugins.includes("sales-proposals") ? 'export {proposalAccountMetric,ProposalAccountHighlights} from "@/features/sales-proposals/account"' : 'export const proposalAccountMetric:typeof import("@/features/sales-proposals/account").proposalAccountMetric=()=>undefined\nexport const ProposalAccountHighlights:typeof import("@/features/sales-proposals/account").ProposalAccountHighlights=()=>null as unknown as ReturnType<typeof import("@/features/sales-proposals/account").ProposalAccountHighlights>')
   client.push(config.plugins.includes("approvals") ? 'export {checkoutPlacementAllowed} from "@/features/approvals/client-guards"' : 'export const checkoutPlacementAllowed:(business:boolean,status?:import("@/lib/approvals").CartApprovalStatus)=>boolean=()=>true')
   client.push(`export const cartLockMessage=${JSON.stringify(config.plugins.includes("approvals")?"This cart is awaiting approval or payment. Open checkout to resolve it before editing.":"This cart has a prepared payment. Open checkout to resolve it before editing.")}`)
   client.push(`export const placementBlockedMessage=${JSON.stringify(config.plugins.includes("approvals")?"Obtain any required approval, then review the order again to prepare payment.":"This purchase cannot be placed. Review the current order before preparing payment.")}`)
-  const actionMethods={business:["loadRecoveryCarts","selectRecoveryCart","discardRecovery","acceptInvitation","switchCompany","inviteMember","setMemberRole","retryInvitation","revokeInvitation"],quotation:["requestQuote"],negotiation:["updateRecord","prepareOffer","readOfferDelivery","setOfferDelivery","readNegotiationMessages","respondNegotiation","placeOffer"],documents:["readOrderDocuments","readOrderDocument","readCompanyDocuments","readCompanyDocument","generateLineSheet"],"company-credit":["applyCredit","removeCredit","creditHistory"],"bank-transfer":["readBankOrder","uploadBankProof","downloadBankProof"],lists:["listAction","addListToCart"],approvals:["approvalAction","requestApproval"]}
+  const actionMethods={business:["loadRecoveryCarts","selectRecoveryCart","discardRecovery","acceptInvitation","switchCompany","inviteMember","setMemberRole","retryInvitation","revokeInvitation"],"sales-proposals":["requestQuote"],negotiation:["updateRecord","prepareOffer","readOfferDelivery","setOfferDelivery","readNegotiationMessages","respondNegotiation","placeOffer"],documents:["readOrderDocuments","readOrderDocument","readCompanyDocuments","readCompanyDocument","generateLineSheet"],"company-credit":["applyCredit","removeCredit","creditHistory"],"bank-transfer":["readBankOrder","uploadBankProof","downloadBankProof"],lists:["listAction","addListToCart"],approvals:["approvalAction","requestApproval"]}
   client.push('import type {ClientActionContext} from "@/features/client-context"')
   for(const id of Object.keys(actionMethods)) {
-    const active=id==="business"?config.commerceMode!=="b2c":id==="negotiation" ? config.plugins.some(id=>["quotation","sales-proposals"].includes(id)) : config.plugins.includes(id)
+    const active=id==="business"?config.commerceMode!=="b2c":id==="negotiation" ? config.plugins.some(id=>["sales-proposals"].includes(id)) : config.plugins.includes(id)
     if(active)client.push(`import {createActions as ${id.replaceAll("-","_")}Actions} from "@/features/${id}/actions"`)
   }
   client.push('const unavailable = () => { throw new Error("This action is absent from the storefront composition") }')
   client.push('export function useClientActions(context:ClientActionContext){void context;return {')
   for(const [id,methods] of Object.entries(actionMethods)) {
-    const active=id==="business"?config.commerceMode!=="b2c":id==="negotiation" ? config.plugins.some(id=>["quotation","sales-proposals"].includes(id)) : config.plugins.includes(id)
+    const active=id==="business"?config.commerceMode!=="b2c":id==="negotiation" ? config.plugins.some(id=>["sales-proposals"].includes(id)) : config.plugins.includes(id)
     client.push(active ? `...${id.replaceAll("-","_")}Actions(context),` : `...({${methods.map(name=>`${name}:unavailable`).join(",")}} as unknown as ReturnType<typeof import("@/features/${id}/actions").createActions>),`)
   }
   client.push('}}')
   client.push(config.commerceMode!=="b2c" ? 'export {clientScope,workspaceHref,loginDestination} from "@/features/business/actions"' : 'export const clientScope:(pathname:string)=>{companyMatch:RegExpMatchArray|null;scope:string}=()=>({companyMatch:null,scope:"personal"})\nexport const workspaceHref=(business:boolean,companyId:string|undefined,path:string)=>{void business;void companyId;return path}\nexport const loginDestination:(snapshot:import("@/lib/connected-contract").Snapshot)=>string=()=>"/account"')
   client.push(config.plugins.includes("approvals") ? 'export {approvalLocksCart} from "@/features/approvals/actions"' : 'export const approvalLocksCart: (request?:{status?:string}|null)=>boolean = () => false')
-  client.push(config.plugins.some(id=>["quotation","sales-proposals"].includes(id)) ? `export { DraftPlacementPanel } from "@/features/negotiation/${config.plugins.includes("approvals") ? "approved-placement" : "native-placement"}"` : 'export const DraftPlacementPanel: typeof import("@/features/negotiation/native-placement").DraftPlacementPanel = () => null as unknown as ReturnType<typeof import("@/features/negotiation/native-placement").DraftPlacementPanel>')
+  client.push(config.plugins.some(id=>["sales-proposals"].includes(id)) ? `export { DraftPlacementPanel } from "@/features/negotiation/${config.plugins.includes("approvals") ? "approved-placement" : "native-placement"}"` : 'export const DraftPlacementPanel: typeof import("@/features/negotiation/native-placement").DraftPlacementPanel = () => null as unknown as ReturnType<typeof import("@/features/negotiation/native-placement").DraftPlacementPanel>')
   const server=[`export {coreCommerce} from "${config.commerceMode==="b2c" ? "@/lib/server/native-core" : "@/features/business/server"}"`,'import {paymentMethods as nativePaymentMethods} from "@/lib/server/native-payment"','import type {ServerFeature,FeatureContext,ProductContext,SnapshotContext,FetchMedusa,FeatureReadContext,FeatureEarlyContext} from "@/features/server-context"','import type {Entity} from "@/lib/server/mapping"','import type {Snapshot} from "@/lib/connected-contract"']
   for(const id of config.plugins) server.push(`import { feature as ${id.replaceAll("-", "_")} } from "@/features/${id}/server"`)
-  if(config.plugins.some(id=>["quotation","sales-proposals"].includes(id)))server.push('import {feature as negotiation} from "@/features/negotiation/server"')
-  server.push(`export const serverFeatures: ServerFeature[] = [${[...config.plugins.map(id=>id.replaceAll("-","_")),...(config.plugins.some(id=>["quotation","sales-proposals"].includes(id))?["negotiation"]:[])].join(", ")}]`)
+  if(config.plugins.some(id=>["sales-proposals"].includes(id)))server.push('import {feature as negotiation} from "@/features/negotiation/server"')
+  server.push(`export const serverFeatures: ServerFeature[] = [${[...config.plugins.map(id=>id.replaceAll("-","_")),...(config.plugins.some(id=>["sales-proposals"].includes(id))?["negotiation"]:[])].join(", ")}]`)
   server.push(`export function paymentMethods(response:Entity,authenticated:boolean){return [...nativePaymentMethods(response,authenticated),...serverFeatures.flatMap(feature=>feature.paymentMethods?.(response,authenticated)??[])]}
 export async function featurePayment(ctx:FeatureContext,cart:Entity,method:import("@/lib/extensions").PaymentMethod){for(const feature of serverFeatures)if(await feature.preparePayment?.(ctx,cart,method))return true;return false}
 export function featurePreflight(action:string,scope:string,input:Entity){for(const feature of serverFeatures)feature.preflight?.(action,scope,input)}

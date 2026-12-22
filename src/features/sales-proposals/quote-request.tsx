@@ -10,26 +10,33 @@ import {useDemo} from "@/lib/demo-store"
 import {Field, Notice} from "@/components/shared"
 export function QuoteRequest() {
   const demo = useDemo()
+  if(!demo.business || !demo.salesProposals)return null
+  return <>{demo.quoteRequests&&<RequestForm intent="quote"/>}{demo.assistance&&<RequestForm intent="assistance"/>}</>
+}
+function RequestForm({intent}:{intent:"quote"|"assistance"}) {
+  const label=intent==="quote"?"Request a quote":"Ask for help"
+  const [key,setKey]=useState("")
+  const demo = useDemo()
   const [open, setOpen] = useState(false)
   const [formError, setFormError] = useState("")
-  if (!demo.business || !demo.quotation || !demo.quoteRequests) return null
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={value=>{if(value)setKey(crypto.randomUUID());setOpen(value)}}>
       <DialogTrigger asChild>
         <Button
           variant="outline"
           className="w-full"
           disabled={demo.busy || !demo.count}
         >
-          Request a quote
+          {label}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Request a quote</DialogTitle>
+          <DialogTitle>{label}</DialogTitle>
           <DialogDescription>
             {demo.company?.name} ·{" "}
-            Your current business cart
+            Your company cart will be reserved until your request is resolved.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -40,7 +47,7 @@ export function QuoteRequest() {
             const f = new FormData(e.currentTarget)
             try { await demo.requestQuote(
               String(f.get("title")).trim(),
-              String(f.get("message")).trim()
+              String(f.get("message")).trim(),intent,key
             )
             setOpen(false)
             } catch (error) { setFormError(error instanceof Error ? error.message : "Unable to send your request.") }

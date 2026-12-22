@@ -104,6 +104,10 @@ function useDemoValue(config: PublicCommerceConfig) {
       return reply
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : "The request could not be completed."
+      // Delivery conflicts belong to the checkout. Preserve the active account and its cart.
+      if (action === "setOfferDelivery" && failure instanceof Error && "status" in failure && failure.status === 409) {
+        throw new Error("This proposal may be changing. Refresh delivery and total before continuing. If the problem persists, contact your sales team.")
+      }
       if (requestedScope === scopeRef.current) setError(message)
       // Do not retry writes: their result may already have persisted in Medusa.
       throw failure instanceof Error ? failure : new Error(message)
@@ -208,7 +212,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     invitations: current?.invitations ?? [],
     admissions: current?.admissions ?? [],
     updateProfile: async (input:{firstName:string;lastName:string;phone:string}) => {await mutate("updateProfile",input)},
-    quotation: current?.quotation ?? false,
+    assistance: current?.assistance ?? false,
     quoteRequests: current?.quoteRequests ?? false,
     salesProposals: current?.salesProposals ?? false,
     accountState: (error ? "error" : "ready") as AccountState,

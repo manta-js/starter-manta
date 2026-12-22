@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import {createHmac} from "node:crypto"
 import * as review from "../src/lib/server/checkout-review.ts"
 const BANK="pp_bank-transfer_bank",SYSTEM="pp_system_default"
-async function bankStore(options:{provider?:string;sessionStatus?:string;read?:boolean;member?:boolean;role?:"admin"|"employee";compositionHash?:string}={}){
+async function bankStore(options:{provider?:string;sessionStatus?:string;read?:boolean;member?:boolean;role?:"admin"|"member";compositionHash?:string}={}){
  const config={mode:"b2b",backend:"http://native.test",key:"pk_native",region:"region_a",channel:"channel_a",secret:"bank-proof-behaviour-test-secret",secure:false}
  const cart:Record<string,unknown>={id:"cart_a",updated_at:"2026-12-14T10:00:00Z",email:"buyer@example.test",currency_code:"eur",completed_at:null,items:[{id:"item_a",product_id:"product_a",variant_id:"variant_a",quantity:1,unit_price:10,total:10}],subtotal:10,tax_total:0,shipping_total:0,total:10,payment_collection:options.sessionStatus?{payment_sessions:[{id:"session_a",provider_id:BANK,status:options.sessionStatus}]}:null}
  const proofs:Array<{id:string;filename:string;mime_type:string;size:number;created_at:string}>=[]
@@ -15,7 +15,7 @@ async function bankStore(options:{provider?:string;sessionStatus?:string;read?:b
  jars.set("manta_b2b_commerce",payload+"."+createHmac("sha256",config.secret).update(payload).digest("base64url"))
  const fetch=async(url:URL,init?:RequestInit)=>{
   const method=init?.method??"GET";requests.push({method,path:url.pathname});let result:unknown
-  const base="/store/b2b/companies/company_a",path=url.pathname
+  const base="/store/b2b",path=url.pathname
   if(path==="/store/b2b/starter-capabilities")result={version:1,core:true,mode:"b2b_only",quotation:{installed:false,read:false,canInitiate:false},salesProposals:{installed:false,read:false,canInitiate:false},bankTransfer:{installed:true,read:options.read!==false,canInitiate:options.read!==false}}
   else if(path==="/store/b2b/admission-settings")result={admission_settings:{registration_mode:"review",invitations_enabled:false}}
   else if(path==="/store/regions/region_a")result={region:{countries:[]}}
@@ -87,7 +87,7 @@ test("Bank read capability and Company membership remain mandatory",async()=>{
 })
 
 test("a Member checks out without Approvals while native payment and completion remain mandatory",async()=>{
- const fixture=await bankStore({read:false,role:"employee"})
+ const fixture=await bankStore({read:false,role:"member"})
  const review=await fixture.commerce("prepareCheckout","company_a",{providerId:SYSTEM,email:"buyer@example.test",name:"Owned Buyer",address:"1 Test Street",postal:"75001",city:"Paris",country:"fr"})
  const placed=await fixture.commerce("checkout","company_a",{providerId:SYSTEM,reviewToken:review.snapshot.checkout.reviewToken})
  assert.equal(placed.result?.orderId,"order_member")

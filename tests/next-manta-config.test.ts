@@ -11,7 +11,7 @@ test("absence of Manta configuration is native B2C without plugins",()=>{
 })
 test("the Manta option accepts Core commerce conventions and rejects invalid declarations",()=>{
  assert.equal(validateConfig({commerce:{mode:"b2b_only"},plugins:[]}).commerceMode,"b2b")
- assert.equal(validateConfig({commerce:{mode:"mixed"},plugins:["quotation"]}).commerceMode,"mixed")
+ assert.equal(validateConfig({commerce:{mode:"mixed"},plugins:["sales-proposals"]}).commerceMode,"mixed")
  assert.deepEqual(validateConfig({commerce:{mode:"mixed"},plugins:["lists"],lists:{personal:false}}).lists,{personal:false,company:true,templates:true})
  for(const value of [null,{}, {commerce:{mode:"b2c"},plugins:[]},{commerce:{mode:"b2b"},plugins:[]},{commerce:{mode:"mixed"},plugins:["unknown"]},{commerce:{mode:"mixed"},plugins:["lists","lists"]},{commerce:{mode:"mixed"},plugins:[],secret:"private"}])assert.throws(()=>validateConfig(value))
 })
@@ -25,7 +25,7 @@ async function isolatedHelper(run:(helper:typeof import("../scripts/manta-next-c
  }finally{await rm(root,{recursive:true,force:true})}
 }
 test("withManta strips its key and preserves native Next options",async()=>isolatedHelper(async({withManta},root)=>{
- const input={poweredByHeader:false,manta:{commerce:{mode:"b2b_only" as const},plugins:["quotation" as const]}}
+ const input={poweredByHeader:false,manta:{commerce:{mode:"b2b_only" as const},plugins:["sales-proposals" as const]}}
  const configure=withManta(input),result=await configure("phase-production-build")
  assert.deepEqual(result,{poweredByHeader:false})
  assert.ok(input.manta,"The caller's object is not mutated")
@@ -35,14 +35,14 @@ test("an optional environment expression is evaluated for the build and regenera
  const previous=process.env.MANTA_TEST_BUSINESS
  try{
   process.env.MANTA_TEST_BUSINESS="1"
-  const selected=()=>withManta({manta:process.env.MANTA_TEST_BUSINESS==="1"?{commerce:{mode:"mixed"},plugins:["quotation"]}:undefined})
+  const selected=()=>withManta({manta:process.env.MANTA_TEST_BUSINESS==="1"?{commerce:{mode:"mixed"},plugins:["sales-proposals"]}:undefined})
   await selected()("phase-production-build")
-  assert.match(await readFile(join(root,".manta/generated/features.server.ts"),"utf8"),/from "@\/features\/quotation\/server"/)
+  assert.match(await readFile(join(root,".manta/generated/features.server.ts"),"utf8"),/from "@\/features\/sales-proposals\/server"/)
   delete process.env.MANTA_TEST_BUSINESS
   await selected()("phase-development-server")
-  assert.doesNotMatch(await readFile(join(root,".manta/generated/features.server.ts"),"utf8"),/from "@\/features\/quotation\/server"/)
+  assert.doesNotMatch(await readFile(join(root,".manta/generated/features.server.ts"),"utf8"),/from "@\/features\/sales-proposals\/server"/)
   const manifest=join(root,".manta/generated/manifest.ts"),before=await stat(manifest,{bigint:true})
-  await withManta({manta:{commerce:{mode:"mixed"},plugins:["quotation"]}})("phase-production-server")
+  await withManta({manta:{commerce:{mode:"mixed"},plugins:["sales-proposals"]}})("phase-production-server")
   const after=await stat(manifest,{bigint:true});assert.equal(after.ino,before.ino);assert.equal(after.mtimeNs,before.mtimeNs)
  }finally{if(previous===undefined)delete process.env.MANTA_TEST_BUSINESS;else process.env.MANTA_TEST_BUSINESS=previous}
 }))

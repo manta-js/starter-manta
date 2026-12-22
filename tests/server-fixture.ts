@@ -30,7 +30,7 @@ export async function serverFixture(config:Record<string,unknown>,plugins:string
     if(!virtual.has(target)&&!existsSync(target))throw new Error(`Missing fixture module ${target}`)
     return load(target)
    }
-   runInNewContext(`(function(require,module,exports){${compiled}\n})`,{...globals,Buffer,URL,Response,AbortSignal,console}).call(undefined,require,loadedModule,loadedModule.exports)
+   runInNewContext(`(function(require,module,exports){${compiled}\n})`,{process:{env:{MEDUSA_BACKEND_URL:config.backend}},...globals,Buffer,URL,Response,AbortSignal,console}).call(undefined,require,loadedModule,loadedModule.exports)
    return loadedModule.exports
   }
   const commerce=load(resolve(root,"src/lib/server/commerce.ts")).commerce as (action:string,scope:string,input:Record<string,unknown>)=>Promise<{snapshot:Snapshot;result?:Record<string,unknown>}>

@@ -12,5 +12,5 @@ test('a buyer selects whole lots even when an existing cart has a legacy invalid
 })
 test('personal wishlist cannot request the merchant product list catalogue',()=>{
  assert.throws(()=>listRequest('personal','templates'))
- assert.equal(listRequest('company_a','templates').path,'/store/b2b/companies/company_a/list-templates')
+ assert.equal(listRequest('company_a','templates').path,'/store/b2b/list-templates')
 })

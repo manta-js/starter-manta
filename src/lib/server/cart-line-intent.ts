@@ -6,5 +6,5 @@ export function cartLineIntentRequest(cartId:string,items:readonly CartIntentIte
  const request=nativeRequest(cartId,items,intentId)
  if(companyId===undefined)return request
  if(!/^[a-zA-Z0-9_-]{1,100}$/.test(companyId))throw new Error("Invalid cart update identifier")
- return {...request,path:request.path.replace("/store/",`/store/b2b/companies/${companyId}/`)}
+ return {...request,path:request.path.replace("/store/",`/store/b2b/`)}
 }

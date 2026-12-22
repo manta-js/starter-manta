@@ -5,7 +5,7 @@ const intent='139e9a1d-6908-4378-ae27-685d4aecc7fb'
 test('Company list selection carries a stable intent on the protected transfer route',()=>{
  const input={listId:'list_a',cartId:'cart_signed',itemIds:['item_b','item_a'],intentId:intent}
  const one=listRequest('company_a','cart',input),replay=listRequest('company_a','cart',input)
- assert.deepEqual(one,{path:'/store/b2b/companies/company_a/lists/list_a/cart-intents',method:'POST',body:{intent_id:intent,cart_id:'cart_signed',item_ids:['item_b','item_a']}})
+ assert.deepEqual(one,{path:'/store/b2b/lists/list_a/cart-intents',method:'POST',body:{intent_id:intent,cart_id:'cart_signed',item_ids:['item_b','item_a']}})
  assert.deepEqual(replay,one)
 })
 test('Personal full transfer carries its own intent and explicit personal context',()=>{

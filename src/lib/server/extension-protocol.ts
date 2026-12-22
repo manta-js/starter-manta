@@ -30,7 +30,7 @@ export function extensionRequest(
 } {
   const company = () => {
     if (scope === "personal") throw new Error("Choose a Company workspace")
-    return `/store/b2b/companies/${id(scope)}`
+    id(scope); return "/store/b2b"
   }
   const cart = () => id(input.cartId)
   switch (operation) {

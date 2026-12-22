@@ -3,8 +3,8 @@ import type {Entity} from "@/lib/server/mapping"
 import type {ExtensionState} from "@/lib/extensions"
 import type {Capabilities} from "@/lib/server/commercial"
 import type {Session} from "@/lib/server/commerce"
-export type Request={path:string;method:"GET"|"POST"|"DELETE";body?:Entity;query?:Record<string,string|number|string[]>}
-export type FetchMedusa=(path:string,method?:string,body?:Entity,query?:Record<string,string|number|string[]>)=>Promise<Entity>
+export type Request={idempotencyKey?:string;path:string;method:"GET"|"POST"|"DELETE";body?:Entity;query?:Record<string,string|number|string[]>}
+export type FetchMedusa=(path:string,method?:string,body?:Entity,query?:Record<string,string|number|string[]>,options?:{scope?:string;idempotencyKey?:string})=>Promise<Entity>
 export type ProductContext={business:boolean;scope:string;fetchMedusa:FetchMedusa;extensions:ExtensionState;strict:boolean}
 export type FeatureContext={
  action:string; input:Entity;scope:string;business:boolean;customer:Snapshot["customer"];capabilities:Capabilities|undefined;
@@ -12,7 +12,7 @@ export type FeatureContext={
  fetchMedusa:FetchMedusa;companyApi:(scope:string,operation:string,input?:Entity)=>Promise<Entity>;
  getCart:()=>Promise<Entity|null>;makeCart:(persist?:boolean)=>Promise<Entity>;
  prepareCart:(cart:Entity,values:Entity)=>Promise<{options:Snapshot["checkout"]["shippingOptions"];selected:string}>;
- products:Snapshot["products"];quoteRequests:boolean;quotation:boolean;salesProposals:boolean;result?:Entity;
+ products:Snapshot["products"];quoteRequests:boolean;assistance:boolean;salesProposals:boolean;result?:Entity;
 }
 export type FeatureReadContext=Pick<FeatureContext,"action"|"input"|"scope"|"business"|"customer"|"capabilities"|"fetchMedusa">
 export type FeatureEarlyContext=Pick<FeatureContext,"action"|"input"|"scope"|"token"|"config"|"capabilities"|"fetchMedusa"|"companyApi">

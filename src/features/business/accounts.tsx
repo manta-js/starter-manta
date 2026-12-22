@@ -53,7 +53,7 @@ export function TeamPage() {
   const canManageMembers=demo.company?.buyerCapabilities?.includes("members.manage")
   const canManageInvitations=demo.company?.buyerCapabilities?.includes("invitations.manage")
   const [roleError,setRoleError]=useState("")
-  const changeRole=async (customerId:string,role:"admin"|"employee")=>{
+  const changeRole=async (customerId:string,role:"admin"|"member")=>{
     setRoleError("")
     try { await demo.setMemberRole(customerId,role) }
     catch { setRoleError("The role could not be changed. Refresh the team and try again.") }
@@ -79,7 +79,7 @@ export function TeamPage() {
                 <TableCell>{member.role==="admin"?"Admin":"Member"}</TableCell>
                 <TableCell><Status>{member.active ? "Active" : "Inactive"}</Status></TableCell>
                 {canManageMembers&&<TableCell>{member.customerId!==demo.customer?.id&&<Button variant="outline" size="sm" disabled={demo.busy}
-                  onClick={()=>changeRole(member.customerId,member.role==="admin"?"employee":"admin")}>
+                  onClick={()=>changeRole(member.customerId,member.role==="admin"?"member":"admin")}>
                   {member.role==="admin"?"Make Member":"Make Admin"}
                   <span className="sr-only"> {member.name || member.email}</span>
                 </Button>}</TableCell>}
@@ -107,7 +107,7 @@ export function TeamPage() {
             {demo.invitations.length ? demo.invitations.map(invitation=><div key={invitation.id} className="flex flex-wrap items-center justify-between gap-4 rounded-md border p-4">
               <div className="min-w-0 space-y-1"><p className="break-all text-sm font-medium">{invitation.email}</p><p className="text-xs text-muted-foreground">{invitation.status} · Expires {date(invitation.expiresAt)} · Email {invitation.deliveryStatus.replaceAll("_", " ")}</p></div>
               {["pending","expired"].includes(invitation.status) && <div className="flex flex-wrap items-center gap-2">
-                {invitation.role==="employee"
+                {invitation.role==="member"
                   ? invitationActionAllowed("retryInvitation",demo.admissionSettings.invitationsEnabled) && <Button variant="outline" size="sm" disabled={demo.busy} onClick={()=>invite(()=>demo.retryInvitation(invitation.id))}>Renew link</Button>
                   : <p className="text-sm text-muted-foreground">Only the merchant can renew this Admin invitation.</p>}
                 <Button variant="outline" size="sm" disabled={demo.busy} onClick={async()=>{setError("");setInvitationUrl("");setMessage("");try{await demo.revokeInvitation(invitation.id);setMessage("Invitation revoked.")}catch(failure){setError(failure instanceof Error?failure.message:"Unable to revoke invitation.")}}}>Revoke</Button></div>}
