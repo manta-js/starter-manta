@@ -75,7 +75,7 @@ export function mapLines(value: unknown, products: Product[] = []): CartLine[] {
 }
 export const emptyCart = (): Snapshot["cart"] => ({lines:[],subtotal:0,tax:0,shipping:0,total:0})
 export function mapCart(cart: Entity, products: Product[] = []): Snapshot["cart"] {
-  return {id:text(cart.id),lines:mapLines(cart.items,products),subtotal:amount(cart.item_subtotal ?? (amount(cart.subtotal) - amount(cart.shipping_subtotal ?? cart.shipping_total))),tax:amount(cart.tax_total),shipping:amount(cart.shipping_subtotal ?? cart.shipping_total),total:amount(cart.total)}
+  return {id:text(cart.id),lines:mapLines(cart.items,products),...(typeof cart.discount_total==="number"&&cart.discount_total>0?{discount:amount(cart.discount_subtotal??cart.discount_total)}:{}),subtotal:amount(cart.item_subtotal ?? (amount(cart.subtotal) - amount(cart.shipping_subtotal ?? cart.shipping_total))),tax:amount(cart.tax_total),shipping:amount(cart.shipping_subtotal ?? cart.shipping_total),total:amount(cart.total)}
 }
 export function mapOrder(order: Entity, scope: string, products: Product[] = []): Order {
   return {id:text(order.id),scope,date:text(order.created_at),status:text(order.status),total:amount(order.total),lines:mapLines(order.items,products),displayId:String(order.display_id || order.id),paymentStatus:text(order.payment_status),fulfillmentStatus:text(order.fulfillment_status)}

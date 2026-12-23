@@ -18,7 +18,7 @@ async function listCompanies(fetchMedusa:FetchMedusa):Promise<Snapshot["companie
         id:text(c.id), name:text(c.name), currency_code:text(c.currency_code), buyer_id:text(c.buyer_id),
         buyer_role:workspaceRole(c.buyer_role??"member"),
         buyer_capabilities:Array.isArray(c.buyer_capabilities)
-          ? c.buyer_capabilities.filter((value):value is string=>value==="invitations.manage"||value==="members.manage")
+          ? c.buyer_capabilities.filter((value):value is string=>value==="invitations.manage"||value==="members.manage"||value==="company.manage")
           : [],
       })),
       count:Number(result.count),
@@ -60,6 +60,10 @@ export const coreCommerce:CoreCommerce={
  },
  async actorAction({buyerCapabilities,action,input,business,scope,admissionSettings,companyApi}){
  let result:Record<string,unknown>|undefined
+  if(action==="updateCompany"){
+    if(!business||!buyerCapabilities.includes("company.manage"))throw new CommerceError("Company editing is unavailable",403)
+    await companyApi(scope,action,input)
+  }
   if(action==="setMemberRole"){
     if(!business||!buyerCapabilities.includes("members.manage"))throw new CommerceError("Member management is unavailable",403)
     await companyApi(scope,action,input)
@@ -100,7 +104,7 @@ export const coreCommerce:CoreCommerce={
   }
   if(customer&&mode!=="b2c"&&scope==="personal") {
     const records=await listCompanyResourcePages(async(offset,limit)=>{const response=await fetchMedusa("/store/b2b/admission-requests","GET",undefined,{offset,limit});return {rows:array(response.admission_requests),count:Number(response.count)}})
-    admissions=records.map(record=>({id:text(record.id),name:text(object(record.payload).legal_name)||text(record.legal_name)||"Company access request",status:text(record.status),reason:text(record.rejection_reason)||text(record.reason)}))
+    admissions=records.map(record=>({id:text(record.id),companyId:text(record.company_id)||undefined,name:text(object(record.payload).legal_name)||text(record.legal_name)||"Company access request",status:text(record.status),reason:text(record.rejection_reason)||text(record.reason)}))
   }
  return {team,invitations,admissions}
  },

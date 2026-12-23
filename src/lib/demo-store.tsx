@@ -3,13 +3,13 @@ import {useClientActions, approvalLocksCart, clientScope, workspaceHref, loginDe
 import type {BankView} from "./extensions"
 import type {CompanyDocument, CompanyDocumentPage} from "./company-documents"
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from "react"
-import {usePathname, useRouter} from "next/navigation"
+import {usePathname, useRouter, useSearchParams} from "next/navigation"
 import {toast} from "sonner"
 import {clearPrivateTokenMemory} from "@/hooks/use-private-token"
 import {invitationLoginDestination} from "./auth-navigation"
 import type {Address, AccountState, CartLine, CommercialMessagePage} from "./data"
 import type {PublicConfig as PublicCommerceConfig, Snapshot} from "./connected-contract"
-export type Reply = { snapshot: Snapshot; result?: { offerDelivery?:import("@/features/negotiation/delivery").OfferDelivery; document?:CompanyDocument; documentPage?:CompanyDocumentPage; messages?: CommercialMessagePage["messages"]; count?: number; offset?: number; limit?: number; orderId?: string; pending?: boolean; placement?:{state:"requires_action"|"pending"|"reconciliation_required";resumeAvailable:boolean;requiresAction:boolean}; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
+export type Reply = { snapshot: Snapshot; result?: { approval?:{id:string}; stripeClientSecret?:string; offerDelivery?:import("@/features/negotiation/delivery").OfferDelivery; document?:CompanyDocument; documentPage?:CompanyDocumentPage; messages?: CommercialMessagePage["messages"]; count?: number; offset?: number; limit?: number; orderId?: string; pending?: boolean; placement?:{state:"requires_action"|"pending"|"reconciliation_required";resumeAvailable:boolean;requiresAction:boolean}; companyId?:string; invitationUrl?:string; bank?:BankView; creditHistory?:Record<string,unknown>; download?:{filename:string;mime_type:string;content_base64:string} } }
 type Registration = { firstName: string; lastName: string; email: string; password: string; company?: string; taxId?: string; address?: string; postal?: string; city?: string; country?:string; phone?:string }
 type Checkout = { email: string; name: string; address: string; postal: string; city: string; country: string; phone?: string; shippingOptionId?:string; reviewToken?:string; providerId?:string }
 
@@ -33,7 +33,7 @@ async function call(action: string, scope: string, input: unknown = {}): Promise
   return body as Reply
 }
 
-function useDemoValue(config: PublicCommerceConfig) {
+function useDemoValue(config: PublicCommerceConfig,purchase?:string) {
   const router = useRouter()
   const pathname = usePathname()
   const {companyMatch,scope}=clientScope(pathname)
@@ -62,7 +62,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     const requestRevision = ++revision.current
     setError(null)
     try {
-      const reply = await call("snapshot", requestedScope)
+      const reply = await call("snapshot", requestedScope,purchase?{purchase}:{})
       if (requestRevision === revision.current && requestedScope === scopeRef.current) setSnapshot(reply.snapshot)
     } catch (failure) {
       if (requestRevision === revision.current && requestedScope === scopeRef.current) {
@@ -70,18 +70,18 @@ function useDemoValue(config: PublicCommerceConfig) {
         setError(failure instanceof Error ? failure.message : "Could not load Medusa.")
       }
     }
-  }, [])
+  }, [purchase])
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       clearPrivateTokenMemory(pathname)
       setCartOpen(false)
       setSearchOpen(false)
       setWorkspaceOpen(false)
-      setRecovery({pending:scope!=="personal"&&!!sessionStorage.getItem(recoveryKey(scope)),carts:[],loading:false})
+      setRecovery({pending:!purchase&&scope!=="personal"&&!!sessionStorage.getItem(recoveryKey(scope)),carts:[],loading:false})
       void refresh()
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [scope, pathname, refresh])
+  }, [scope, pathname, refresh,purchase])
 
   const go = (path: string) => {
     setCartOpen(false)
@@ -98,7 +98,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     setBusy(true)
     setError(null)
     try {
-      const reply = await call(action, requestedScope, input)
+      const reply = await call(action, requestedScope, purchase?{...input as Record<string,unknown>,purchase}:input)
       if (requestRevision === revision.current && requestedScope === scopeRef.current) setSnapshot(reply.snapshot)
       else await refresh() // A read may have overtaken this write; reconcile without repeating it.
       return reply
@@ -162,10 +162,18 @@ function useDemoValue(config: PublicCommerceConfig) {
     if (!lineId) throw new Error("Refresh this cart before editing it.")
     await mutate("updateQuantity", { index, quantity, lineId })
   })
-  const placeOrder = async (input: Checkout) => {
+  const placeOrder = async (input: Checkout, confirmCard?:import("@/components/stripe-card").ConfirmCard) => {
     const requestedScope = scopeRef.current
     let reply: Reply
-    try { reply = await mutate("checkout", input) }
+    try {
+      reply = await mutate("checkout", input)
+      if(reply.result?.stripeClientSecret){
+        if(!confirmCard||input.providerId!=="pp_stripe_stripe"||requestedScope!==scopeRef.current)throw new Error("Review your payment again.")
+        await confirmCard(reply.result.stripeClientSecret)
+        if(requestedScope!==scopeRef.current)throw new Error("Workspace changed. Check your orders.")
+        reply=await mutate("checkout",{...input,stripeConfirmed:true})
+      }
+    }
     catch (failure) {
       // Reconcile a possibly committed order by reading; preserve the original failure.
       if (requestedScope === scopeRef.current) await refresh().catch(() => {})
@@ -190,7 +198,7 @@ function useDemoValue(config: PublicCommerceConfig) {
   }
   const lines = current?.cart.lines ?? []
   return {
-    connected: true,
+    config, connected: true,
     refreshCommercial: refresh,
     extensions:current?.extensions??{paymentMethods:[]},
     cartId:current?.cart.id,
@@ -207,6 +215,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     products: current?.products ?? [],
     orders: current?.orders ?? [],
     commercial: current?.commercial ?? [],
+    billingAddress: current?.billingAddress,
     addresses: current?.addresses ?? {},
     team: current?.team ?? [],
     invitations: current?.invitations ?? [],
@@ -221,6 +230,7 @@ function useDemoValue(config: PublicCommerceConfig) {
     price: (id: string) => current?.products.find((item) => item.id === id)?.price ?? Number.NaN,
     lines,
     count: lines.reduce((sum, line) => sum + line.quantity, 0),
+    discount: current?.cart.discount,
     subtotal: current?.cart.subtotal ?? 0,
     tax: current?.cart.tax ?? 0,
     shipping: current?.cart.shipping ?? 0,
@@ -241,4 +251,17 @@ export function useDemo() {
   const value = useContext(DemoContext)
   if (!value) throw new Error("Missing commerce provider")
   return value
+}
+
+export function PurchaseCheckoutBoundary({children}:{children:ReactNode}){
+  const purchase=useSearchParams().get("purchase")
+  const {config,scope}=useDemo()
+  if(purchase===null)return children
+  if(!purchase)return <p role="alert">Invalid purchase request.</p>
+  return <PurchaseCheckout key={scope+":"+purchase} purchase={purchase} config={config}>{children}</PurchaseCheckout>
+}
+function PurchaseCheckout({children,config,purchase}:{children:ReactNode;config:PublicCommerceConfig;purchase:string}){
+  const value=useDemoValue(config,purchase)
+  if(!value.ready)return value.error?<p role="alert">{value.error}</p>:<p role="status">Loading purchase…</p>
+  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>
 }

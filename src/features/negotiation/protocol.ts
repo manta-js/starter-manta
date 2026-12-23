@@ -55,7 +55,7 @@ export function request(companyId:string,operation:string,input:Input):Request|u
       return {
         path: `${negotiation()}/${operation === "acceptNegotiation" ? "accept" : "confirm"}`,
         method: "POST",
-        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}), ...(operation==="placeNegotiation"&&input.providerId!==undefined?{provider_id:identifier(input.providerId)}:{}) },
+        body: { revision: revision(input.revision), ...(operation==="acceptNegotiation"&&input.draftVersion!==undefined?{draft_version:revision(input.draftVersion)}:{}), ...(operation==="placeNegotiation"&&input.providerId!==undefined?{provider_id:identifier(input.providerId),...(input.providerId==="pp_stripe_stripe"&&input.stripeConfirmed===true?{stripe_confirmed:true}:{})}:{}) },
       }
     case "cancelNegotiation":
     case "rejectNegotiation": {

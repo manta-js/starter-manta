@@ -5,12 +5,12 @@ import {ListsPage} from "@manta/features.client"
 import {Suspense} from "react"
 import {usePathname} from "next/navigation"
 import {PrivateTokenCapture} from "@/hooks/use-private-token"
-import {useDemo} from "@/lib/demo-store"
+import {useDemo, PurchaseCheckoutBoundary} from "@/lib/demo-store"
 import {canShop} from "@/lib/commerce"
 import {Button} from "@/components/ui/button"
 import {Skeleton} from "@/components/ui/skeleton"
 import {StoreShell} from "./shells"
-import {BusinessShell, CompanyAccount, OrdersPage, ReorderPage, TeamPage, BusinessInvitationPage, BusinessRegistrationPage} from "@manta/features.client"
+import {BusinessShell, CompanyOverview, CompanyAccount, OrdersPage, ReorderPage, TeamPage, BusinessInvitationPage, BusinessRegistrationPage} from "@manta/features.client"
 import {Overlays} from "./overlays"
 import {AddressPage, PersonalAccount} from "./accounts"
 import {CatalogPage, CheckoutPage, HomePage, OrderDetailPage, ProductPage} from "./storefront"
@@ -40,7 +40,7 @@ function Router() {
   const segments = path.split("/").filter(Boolean)
   const unknownCompany = businessPath && demo.mode!=="b2c" && !demo.companyById(segments[1] ?? "")
   const business = businessPath && demo.signedIn && demo.mode !== "b2c" && !unknownCompany
-  const section = businessPath ? (segments[2] ?? "catalog") : (segments[0] ?? "home")
+  const section = businessPath ? (segments[2] ?? "overview") : (segments[0] ?? "home")
   const productId = businessPath ? segments[3] : segments[1]
   let content
   const commerce = ["home", "catalog", "products", "checkout", "orders"].includes(section)
@@ -67,7 +67,7 @@ function Router() {
     ) : (
       <NotFoundPage />
     )
-  } else if (section === "checkout") content = <CheckoutPage />
+  } else if (section === "checkout") content = <PurchaseCheckoutBoundary><CheckoutPage /></PurchaseCheckoutBoundary>
   else if (section === "orders")
     content = productId ? (
       <OrderDetailPage id={productId} />
@@ -86,6 +86,7 @@ function Router() {
   else if (composition.plugins.includes("approvals" as never) && business && section === "approvals") content = <ApprovalsPage key={demo.scope}/>
   else if (section === "business-access" && demo.mode !== "b2c") content = <BusinessRegistrationPage business />
   else if (composition.plugins.includes("lists" as never) && ((business && section === "lists" && composition.lists.company) || (!business && section === "wishlist" && composition.lists.personal) || (business && section === "product-lists" && composition.lists.templates))) content = <ListsPage key={`${demo.scope}-${section}-${productId||"index"}`} id={productId} templatesPage={section==="product-lists"} />
+  else if (business && section === "overview") content = <CompanyOverview />
   else if (business && section === "settings") content = <CompanyAccount />
   else if (business && section === "reorder") content = <ReorderPage key={demo.company?.id} />
   else if (composition.plugins.includes("sales-proposals" as never) && business && demo.salesProposals && section === "sales-proposals") content = <SalesProposalsPage />

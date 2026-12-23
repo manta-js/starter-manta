@@ -21,6 +21,7 @@ import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/compo
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from "@/components/ui/accordion"
 import {CheckoutShipping} from "./checkout-shipping"
+import {stripeProvider,useStripeCard} from "./stripe-card"
 import {CheckoutLayout, CheckoutSummary, CheckoutActions, CheckoutPayment} from "./checkout"
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog"
 import {CartRecoveryWidget} from "@manta/features.client"
@@ -402,6 +403,7 @@ export function CheckoutPage() {
   const methods=demo.extensions.paymentMethods
   const selectedPayment=demo.total===0?"":(payment||demo.extensions.selectedProviderId||methods[0]?.id||"")
   const [formError, setFormError] = useState("")
+  const stripe=useStripeCard(placementAllowed&&selectedPayment===stripeProvider&&!!demo.count&&!demo.recovery.pending&&!demo.guestOrderRecovery)
   const [reviewedInput, setReviewedInput] = useState("")
   const [shippingOption, setShippingOption] = useState("")
   const [country, setCountry] = useState("")
@@ -502,7 +504,7 @@ export function CheckoutPage() {
                 }}
                 onSubmit={async event=>{
                   event.preventDefault()
-                  if(!checkoutReady||placing||preparing||demo.busy||!purchaseAllowed||!placementAllowed)return
+                  if(!checkoutReady||!stripe.ready||placing||preparing||demo.busy||!purchaseAllowed||!placementAllowed)return
                   const input=checkoutInput(event.currentTarget)
                   if(!demo.checkout.reviewToken||JSON.stringify(input)!==reviewedInput){
                     invalidate()
@@ -510,7 +512,7 @@ export function CheckoutPage() {
                   }
                   setPlacing(true)
                   try{
-                    await demo.placeOrder({...input,reviewToken:demo.checkout.reviewToken})
+                    await demo.placeOrder({...input,reviewToken:demo.checkout.reviewToken},stripe.confirm)
                   }catch(error){
                     setFormError(error instanceof Error?error.message:"Unable to place this order.")
                     setPlacing(false)
@@ -591,12 +593,13 @@ export function CheckoutPage() {
                 {!!demo.checkout.shippingOptions.length&&<CheckoutShipping title="Delivery method" name="checkout-shipping" options={demo.checkout.shippingOptions}
                   disabled={demo.busy||demo.cartLocked} money={money} selected={[shippingOption||demo.checkout.selectedShippingOptionId||""]}
                   onSelect={value=>{setShippingOption(value);invalidate()}}/>}
-                <CheckoutPayment methods={methods} value={selectedPayment} disabled={demo.extensions.paymentPrepared} total={demo.total} credit={Number(demo.extensions.credit?.cart?.applied)>0} onChange={value=>{setPayment(value);invalidate()}}/>
+                {placementAllowed&&<CheckoutPayment methods={methods} value={selectedPayment} disabled={demo.extensions.paymentPrepared} total={demo.total} credit={Number(demo.extensions.credit?.cart?.applied)>0} onChange={value=>{setPayment(value);invalidate()}}/>}
+                {stripe.field}
                 {formError&&<Notice title="Order not placed">{formError}
                   <Button type="button" variant="outline" onClick={invalidate}>Recalculate total</Button>
                 </Notice>}
                 {preparing&&<p role="status">Calculating delivery and taxes…</p>}
-                <CheckoutActions placeDisabled={!checkoutReady||demo.busy||preparing||placing||!purchaseAllowed||!placementAllowed}
+                <CheckoutActions placeDisabled={!checkoutReady||!stripe.ready||demo.busy||preparing||placing||!purchaseAllowed||!placementAllowed}
                   placeLabel={placing?"Placing order…":undefined}/>
                 </fieldset>
               </form>
@@ -604,7 +607,7 @@ export function CheckoutPage() {
           </Card>
           {methods.some(method=>method.id===selectedPayment&&method.kind==="bank")&&<BankCartPanel />}
         </div>
-        <CheckoutSummary lines={demo.lines} money={money} provisional={!checkoutReady} total={demo.total} subtotal={demo.subtotal} shipping={demo.shipping} tax={demo.business||demo.tax!==0?demo.tax:undefined}/>
+        <CheckoutSummary lines={demo.lines} money={money} provisional={!checkoutReady} total={demo.total} subtotal={demo.subtotal} discount={demo.discount} shipping={demo.shipping} tax={demo.business||demo.tax!==0?demo.tax:undefined}/>
       </CheckoutLayout>
     </div>
   )

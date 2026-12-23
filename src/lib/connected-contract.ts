@@ -17,11 +17,12 @@ export type Snapshot = {
   products: Product[]
   orders: Order[]
   commercial: CommercialRecord[]
+  billingAddress?: Record<"address_1"|"address_2"|"city"|"postal_code"|"province"|"country_code"|"phone", string>
   addresses: Record<string, Address>
   team: { id: string; customerId:string; role:"admin"|"member"; name: string; email: string; active: boolean }[]
   invitations: {id:string; email:string; role:"admin"|"member"; status:string; expiresAt:string; deliveryStatus:string}[]
-  admissions: {id:string; name:string; status:string; reason:string}[]
-  cart: { id?: string; lines: CartLine[]; subtotal: number; tax: number; shipping: number; total: number }
+  admissions: {id:string; companyId?:string; name:string; status:string; reason:string}[]
+  cart: { id?: string; lines: CartLine[]; subtotal: number; discount?: number; tax: number; shipping: number; total: number }
   assistance: boolean
   quoteRequests: boolean
   salesProposals: boolean

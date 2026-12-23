@@ -15,22 +15,112 @@ import {Label} from "@/components/ui/label"
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select"
 import {AccountTemplateState, EmptyPanel, Field, Notice, PageHeader, ProductPhoto, Quantity, Status} from "@/components/shared"
 import {Overview, OrdersList} from "@/components/accounts"
-export function CompanyAccount() {
+export function CompanyOverview() {
   const demo = useDemo()
   return (
     <>
-      <PageHeader
-        compact
-        eyebrow="Company account"
-        title="Your business, at a glance."
-        description={`${demo.company?.name} · Your purchases, conversations and team.`}
-      />
+      <PageHeader compact title="Overview." description={`Latest orders and purchasing activity for ${demo.company?.name}.`} />
       <AccountTemplateState>
         <Overview />
       </AccountTemplateState>
     </>
   )
 }
+export function CompanyAccount() {
+  const demo = useDemo()
+  const company = demo.company
+  if (!company || company.id !== demo.scope) return <EmptyPanel title="Workspace not available." description="Choose a company from your account." href="/account" />
+  const editable = company.buyerCapabilities?.includes("company.manage") === true
+  const bill = demo.billingAddress
+  return (
+    <>
+      <PageHeader compact title="Company details." description="Company name and billing information for future orders." />
+      <AccountTemplateState>
+        {editable ? <CompanyBillingForm key={company.id} /> : (
+          <Card className="max-w-3xl shadow-none">
+            <CardHeader><CardTitle className="break-words">{company.name}</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <h2 className="text-sm font-medium">Billing address</h2>
+              {bill ? <address className="break-words text-sm not-italic">
+                {[bill.address_1, bill.address_2, [bill.postal_code, bill.city].filter(Boolean).join(" "), bill.province,
+                  bill.country_code.toUpperCase(), bill.phone].filter(Boolean).map((line,i)=><div key={i}>{line}</div>)}
+              </address> : <p className="text-sm text-muted-foreground">No billing address yet.</p>}
+              <p className="text-sm text-muted-foreground">Ask a company Admin to update these details.</p>
+            </CardContent>
+          </Card>
+        )}
+      </AccountTemplateState>
+    </>
+  )
+}
+
+function CompanyBillingForm() {
+  const demo = useDemo()
+  const [message,setMessage] = useState("")
+  const [error,setError] = useState("")
+  const bill = demo.billingAddress
+  if (!demo.company) return null
+  const name = demo.company.name
+  const country = bill?.country_code || ""
+  const countries = demo.countries
+  return (
+    <form className="max-w-3xl space-y-5" onChange={()=>{setMessage("");setError("")}} onSubmit={async event=>{
+      event.preventDefault()
+      const data = new FormData(event.currentTarget)
+      const value = (key:string)=>String(data.get(key)??"").trim()
+      const changed = value("name") !== name
+      const fields = ["address_1","address_2","city","postal_code","province","country_code","phone"] as const
+      const edits = fields.filter(key=>value(key)!==(bill?.[key]??""))
+      if(!changed&&!edits.length){setMessage("No changes to save.");return}
+      if(edits.length && ["address_1","city","postal_code","country_code"].some(key=>!value(key))){
+        setError("Enter the billing street, city, postal code and country.");return
+      }
+      const billing = Object.fromEntries(edits.map(key=>[key,value(key)||null]))
+      try {
+        await demo.updateCompany({...(changed?{name:value("name")}:{}),...(edits.length?{billing_address:billing}:{})})
+        setMessage("Company details saved.")
+      } catch(failure) {
+        setError(failure instanceof Error?failure.message:"Could not save company details.")
+      }
+    }}>
+      <fieldset disabled={demo.busy} className="min-w-0">
+        <Card className="shadow-none">
+          <CardHeader><CardTitle>Company name</CardTitle></CardHeader>
+          <CardContent>
+            <Field label="Registered name" name="name" id="company-name" defaultValue={name} required maxLength={200} autoComplete="organization" />
+          </CardContent>
+          <CardHeader className="border-t pt-6"><CardTitle>Billing address</CardTitle>
+            <CardDescription>Used for future invoices. Existing orders keep their original details.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <Field label="Street address" name="address_1" id="billing-street" defaultValue={bill?.address_1} maxLength={200} autoComplete="billing address-line1" />
+            <Field label="Apartment, suite or floor (optional)" name="address_2" id="billing-extra" defaultValue={bill?.address_2} autoComplete="billing address-line2" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Postal code" name="postal_code" id="billing-postal" defaultValue={bill?.postal_code} autoComplete="billing postal-code" />
+              <Field label="City" name="city" id="billing-city" defaultValue={bill?.city} autoComplete="billing address-level2" />
+              <Field label="State or province (optional)" name="province" id="billing-province" defaultValue={bill?.province} autoComplete="billing address-level1" />
+              <div className="grid gap-2">
+                <Label htmlFor="billing-country">Country</Label>
+                <select id="billing-country" name="country_code" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" defaultValue={country} autoComplete="billing country">
+                  <option value="">Select a country</option>
+                  {country&&!countries.some(c=>c.code===country)&&<option value={country}>{country.toUpperCase()}</option>}
+                  {countries.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <Field label="Billing phone (optional)" name="phone" type="tel" id="billing-phone" defaultValue={bill?.phone} autoComplete="billing tel" />
+          </CardContent>
+        </Card>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+          {message&&<p role="status" className="text-sm">{message}</p>}
+          <Button type="submit">{demo.busy?"Saving…":"Save company details"}</Button>
+        </div>
+      </fieldset>
+    </form>
+  )
+}
+
 export function OrdersPage() {
   return (
     <>

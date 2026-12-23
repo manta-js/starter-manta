@@ -39,3 +39,12 @@ export function restoreFrozenCheckoutReview(cart:Entity,input:Record<string,unkn
  const amount=typeof method.amount==="number"&&Number.isFinite(method.amount)?method.amount:undefined
  return{options:[{id:selected,name:typeof method.name==="string"&&method.name?method.name:"Selected delivery",...(amount===undefined?{}:{amount})}],selected}
 }
+
+// A Stripe webhook can update status during the browser challenge. Preserve
+// the reviewed session identity, provider, amount and every commercial term.
+export function stripeFingerprint(cart:Entity):string {
+ const sessions=array(object(cart.payment_collection).payment_sessions)
+ return checkoutFingerprint({...cart,payment_collection:{payment_sessions:sessions.map(session=>
+   session.provider_id==="pp_stripe_stripe"?{...session,status:undefined}:session
+ )}})
+}

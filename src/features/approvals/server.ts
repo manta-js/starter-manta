@@ -25,6 +25,10 @@ const approvalApi=async(operation:string,values:Entity={})=>{let request;try{req
     if(!cart||!review?.deliveryFingerprint||review.fingerprint!==checkoutFingerprint(cart))throw new CommerceError("Review the current delivery and totals before requesting approval",409)
     const response=await approvalApi("request",{cartId:cart.id}),approval=object(response.approval)
     if(approval.status!=="pending")throw new CommerceError("This candidate already has a decision. Refresh its approval before trying again.",409)
+    if(approval.cart_id!==cart.id||!approval.id)throw new CommerceError("Unexpected approval response",502)
+    delete session.carts[scope]
+    if(session.reviews)delete session.reviews[scope]
+    ctx.save()
     ctx.result={approval}
   }
  },

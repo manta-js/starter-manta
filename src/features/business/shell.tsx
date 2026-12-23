@@ -149,6 +149,7 @@ function WorkspaceFrame({ children }: { children: ReactNode }) {
         lists: "Lists",
         orders: "Orders",
         "sales-proposals": "Proposals",
+        overview: "Overview",
         settings: "Company account",
         team: "Team",
         approvals: "Approvals",

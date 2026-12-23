@@ -23,6 +23,7 @@ for (const [status, message, terminal, switchAccount] of [
   let requests = 0
   const busy: boolean[] = []
   const context = {
+    purchase: undefined,
     window: {location: {pathname: "/business-invitation"}},
     fetch: async (url: string, init?: RequestInit) => {
       requests++

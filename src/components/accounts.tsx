@@ -144,6 +144,13 @@ export function Overview() {
 export function PersonalAccount({ section = "overview" }: { section?: string }) {
   const demo = useDemo()
   const identity = demo.mode === "b2b"
+  const tabs = [
+    ["overview", "Overview"],
+    ...(!identity ? [["orders", "Orders"], ["addresses", "Addresses"]] : []),
+    ["profile", "My profile"],
+    ...(demo.mode !== "b2c" ? [["business-access", "Business access requests"]] : []),
+  ]
+  const active = tabs.some(([value]) => value === section) ? section : "overview"
   return (
     <div className="page-width py-10 sm:py-12">
       <PageHeader
@@ -157,45 +164,26 @@ export function PersonalAccount({ section = "overview" }: { section?: string }) 
         action={<BusinessAccountAction />}
       />
       {demo.mode!=="b2b"&&demo.extensions.lists?.read&&demo.extensions.listSettings?.enabled&&demo.extensions.listSettings.personal_enabled&&<div className="mb-6"><Button asChild variant="outline"><Link href="/wishlist">Wishlist</Link></Button></div>}
-      <BusinessAdmissionStatus />
-      {identity ? <BusinessIdentityAccount /> : (
-        <>
-          <Tabs
-            value={section}
-            onValueChange={(value) =>
-              demo.go(value === "overview" ? "/account" : `/account/${value}`)
-            }
-            className="mb-8"
-          >
-            <TabsList
-              variant="line"
-              className="mb-1 w-full justify-start overflow-x-auto px-0 pb-2 sm:w-fit"
-            >
-              {[
-                ["overview", "Overview"],
-                ["orders", "Orders"],
-                ["addresses", "Addresses"],
-                ["profile", "My profile"],
-              ].map(([value, label]) => (
-                <TabsTrigger key={value} value={value} className="px-3 text-xs sm:text-sm">
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-          <AccountTemplateState>
-            {section === "orders" ? (
-              <OrdersList />
-            ) : section === "addresses" ? (
-              <AddressPage embedded />
-            ) : section === "profile" ? (
-              <ProfileCard />
-            ) : (
-              <Overview />
-            )}
-          </AccountTemplateState>
-        </>
-      )}
+      <Tabs
+        value={active}
+        onValueChange={value => demo.go(value === "overview" ? "/account" : `/account/${value}`)}
+        className="mb-8 min-w-0"
+      >
+        <TabsList variant="line" className="h-auto w-full flex-wrap justify-start gap-x-1 gap-y-1 px-0 sm:w-fit group-data-[orientation=horizontal]/tabs:h-auto">
+          {tabs.map(([value, label]) => (
+            <TabsTrigger key={value} value={value} className="h-auto min-h-11 flex-none px-2 py-3 text-sm sm:px-3">
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <AccountTemplateState>
+        {active === "orders" ? <OrdersList />
+          : active === "addresses" ? <AddressPage embedded />
+          : active === "profile" ? <ProfileCard />
+          : active === "business-access" ? <BusinessAdmissionStatus />
+          : identity ? <BusinessIdentityAccount /> : <Overview />}
+      </AccountTemplateState>
     </div>
   )
 }

@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {serverFixture} from './server-fixture.ts'
 
-test('only the active company capabilities grant invitation and membership management',async()=>{
+test('only the active company capabilities grant company, invitation and membership management',async()=>{
  const base='/store/b2b'
  const observed:(string|null)[]=[]
+ let companyName='Active'
+ let billing:Record<string,string>|undefined
  let role='member'
  let capabilities:unknown
  const writes:{path:string;body:unknown}[]=[]
@@ -19,6 +21,11 @@ test('only the active company capabilities grant invitation and membership manag
    if(path===base+'/me/companies'||path===base+'/invitations/accept')assert.equal(company,null)
    if(init?.method==='POST'&&path!==base+'/invitations/accept')assert.equal(company,'company_a')
    if(init?.method==='POST'){
+    if(path===base+'/company'){
+     const patch=JSON.parse(String(init.body))
+     companyName=patch.name??companyName
+     billing=patch.billing_address??billing
+    }
     writes.push({path,body:JSON.parse(String(init.body))})
     return Response.json({company_id:'company_a'})
    }
@@ -26,15 +33,31 @@ test('only the active company capabilities grant invitation and membership manag
    if(path==='/store/b2b/admission-settings')return Response.json({admission_settings:{registration_mode:'review',invitations_enabled:true}})
    if(path==='/store/regions/region_a')return Response.json({region:{countries:[]}})
    if(path==='/store/customers/me')return Response.json({customer:{id:'customer_a',email:'member@example.test'}})
-   if(path==='/store/b2b/me/companies')return Response.json({companies:[{id:'company_b',name:'Other',buyer_role:'admin',buyer_capabilities:['members.manage','invitations.manage']},{id:'company_a',name:'Active',buyer_role:role,buyer_capabilities:capabilities}],count:2})
+   if(path==='/store/b2b/me/companies')return Response.json({companies:[{id:'company_b',name:'Other',buyer_role:'admin',buyer_capabilities:['members.manage','invitations.manage']},{id:'company_a',name:companyName,buyer_role:role,buyer_capabilities:capabilities}],count:2})
    if(path==='/store/payment-providers')return Response.json({payment_providers:[]})
    if(path===base+'/invitations')return Response.json({invitations:[{id:'inv_a',role:'member'}],count:1})
-   for(const resource of ['products','orders','addresses','members'])if(path===base+'/'+resource)return Response.json({[resource]:[],count:0})
+   if(path===base+'/addresses')return Response.json({addresses:billing?[{kind:'billing',...billing}]:[],count:billing?1:0})
+   for(const resource of ['products','orders','members'])if(path===base+'/'+resource)return Response.json({[resource]:[],count:0})
    throw new Error('Unexpected request '+path)
   },
  })
  const run=(action:string,input:Record<string,unknown>={})=>fixture.commerce(action,'company_a',input)
  const email='buyer@example.test'
+ await assert.rejects(run('updateCompany',{name:'Another name',buyer_capabilities:['company.manage']}),{status:403})
+ assert.equal(writes.length,0)
+ capabilities=['company.manage']
+ const billing_address={address_1:'5 High Street',postal_code:'75001',city:'Paris',country_code:'fr'}
+ const saved=(await run('updateCompany',{name:'New Company',billing_address})).snapshot
+ assert.equal(saved.companies.find(c=>c.id==='company_a')?.name,'New Company')
+ assert.equal(saved.billingAddress?.address_1,'5 High Street')
+ assert.equal(saved.addresses.company_a,undefined)
+ await assert.rejects(run('updateCompany',{billing_address:{...billing_address,company_id:'company_b'}}))
+ assert.deepEqual(writes.pop(),{path:base+'/company',body:{name:'New Company',billing_address}})
+ await assert.rejects(run('updateCompany',{name:'No',company_id:'company_b',role:'admin'}))
+ assert.equal(writes.length,0)
+ assert.deepEqual(observed,['company_a'])
+ observed.length=0
+ capabilities=undefined
  assert.equal((await run('snapshot')).snapshot.invitations.length,0)
  assert.ok(reads.includes(base+'/members'))
  assert.ok(!reads.includes(base+'/invitations'))

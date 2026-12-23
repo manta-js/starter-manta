@@ -1,5 +1,5 @@
 import type {CartApprovalStatus} from "./approvals"
-export type PaymentMethod = { id: string; label: string; kind: "bank" | "test" }
+export type PaymentMethod = { id: string; label: string; kind: "bank" | "test" | "stripe" }
 export type ExtensionFeature = {
   installed: boolean
   read: boolean

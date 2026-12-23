@@ -99,3 +99,9 @@ test("same-size Manta colours retain both options, SKUs and distinct variant lab
   assert.deepEqual(product.variants!.map(v=>v.sku),["MANTA-M-BLACK","MANTA-M-WHITE"])
   assert.notEqual(product.variants![0].size,product.variants![1].size)
 })
+
+test("checkout preserves the promotion amount separately from discounted tax",()=>{
+ const cart=mapCart({id:"cart",subtotal:72,shipping_subtotal:10,item_subtotal:72,tax_total:0,discount_total:7.2,total:74.8,items:[]})
+ assert.equal(cart.discount,7.2)
+ assert.equal(cart.total,74.8)
+})

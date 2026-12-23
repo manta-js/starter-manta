@@ -184,17 +184,9 @@ Saved lists support multiple personal lists in mixed commerce, shared company li
 
 Purchase quantities use the variant's multiple. A variant sold in twos can be ordered as 2, 4 or 6 units; one red variant and one blue variant do not form a lot of two. Prices and stock remain expressed per unit.
 
-Approvals shows the current buyer's exact monthly purchasing authority for the company and currency. Member allowance zero requires approval for every order, including a free one. Another authorized buyer reviews the purchase snapshot. Approval does not place or pay for the order. The requester returns to the unchanged purchase to place it. Payment preparation can reserve authority, so an unresolved payment must be reconciled before editing or transferring that purchase. Refunds do not silently reset the monthly allowance.
+In **Purchase approvals**, a company admin can pick a member and choose unlimited purchases (the default), approval for every order, a per-order limit or a monthly budget. The monthly calculation includes orders and pending payment reservations in the current calendar month (UTC). An order exactly at the limit is allowed. Purchases in a different currency from a monetary limit require review.
 
-Commercial acceptance of an offer is separate from placing its order. Accepting records the published revision and buyer without creating or funding an order. Placing the accepted native Draft then applies the same access checks and approval budget used by company carts. A changed or expired offer must be reviewed again.
-
-Configure the authenticated approval landing page **on the backend**, for example:
-
-```dotenv
-MANTA_APPROVALS_STOREFRONT_URL=https://your-storefront.example/business-approvals
-```
-
-This URL contains no credential and is not a storefront `NEXT_PUBLIC` setting. Notification submission uses the backend's configured Medusa notification provider. A recorded submission is not proof of inbox delivery. The landing page asks the recipient to sign in and checks their current company access; an email link does not grant company membership or permission to approve their own request.
+When approval is required, the member submits the reviewed cart or accepted proposal. An admin can reject the request or approve it and finish checkout. After a rejection, the requester can read the admin’s optional message in **Purchase approvals** and choose **Open cart** to correct the order. Checkout recalculates whether approval is needed. A new request preserves the previous decision in history. For a negotiated purchase, **View proposal** opens the agreed offer. The order counts toward the requesting member’s spending. Only company admins can see **Team spending**. Configure the matching backend plugin and Core checkout extension before enabling this feature.
 
 ### Build-time commerce configuration
 
@@ -219,3 +211,24 @@ export default withManta({
 Use `npm run commerce:generate` (`next typegen`) to regenerate `.manta/generated/` through Next's official configuration loader. Tests and type checks use that same command; `next dev` and `next build` trigger the wrapper directly. Optional environment expressions in `next.config.ts` are evaluated for the build. Production `next start` never regenerates composition: changing the source or an environment value requires a rebuild to change the artifact.
 
 To remove Quotation, remove its ID from `manta.plugins` and rebuild. Sales Proposals keeps the shared agreement and native Draft engine. Restore the ID and rebuild to restore its journey. Configure matching backend plugins in `medusa-config.ts`; backend identity, Company access, stock and financial checks remain authoritative. The generated manifest contains only public composition data, never infrastructure URLs or secrets. The former separate storefront configuration file is no longer read.
+
+### Test card payments with Stripe
+
+Enable the Medusa Stripe provider (`pp_stripe_stripe`) in the checkout region.
+Set `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` to the matching Stripe publishable test
+key before building the storefront. Keep the Stripe API and webhook secrets
+on the Medusa server. Live keys are unsupported in this test integration.
+
+Choose **Card · Stripe** when placing an order from a cart or a Sales Proposal.
+Enter a [Stripe test card](https://docs.stripe.com/testing) and complete any
+authentication challenge. The system test payment remains available when enabled
+in the region. It does not charge a card.
+
+With Purchase Approvals enabled, a member who needs approval can send the
+request without entering card details. The submitted cart stays with its request.
+New catalogue additions go into a separate cart. After rejection, open
+**Approvals → Edit purchase → Add products** to update the original purchase
+and review the new total at checkout. After approval, the requester or any
+active company admin can place the order once. A member within their limit can pay
+directly. A card decline or an authentication challenge does not authorize
+a second order. Check the existing purchase before retrying.

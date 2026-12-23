@@ -1,3 +1,4 @@
+import {stripeSecret} from "@/lib/server/stripe-session"
 import {request} from "./protocol"
 import {parseOfferDelivery} from "./delivery"
 import type {ServerFeature} from "@/features/server-context"
@@ -41,6 +42,11 @@ export const feature:ServerFeature={request,id:"negotiation",
     // Legacy Company Payment Options has a separate provider UI contract. This
     // starter never guesses a payment choice or submits provider data for it.
     const draftId=identifier(record.draft_order_id||object(record.draft_order).id),nativePlacement=object(record.placement),finalizing=nativePlacement.finalization_available===true&&nativePlacement.resume_available===true&&nativePlacement.order_id===draftId&&["converted","committed"].includes(text(nativePlacement.state))
+    if(input.stripeConfirmed===true&&input.providerId==="pp_stripe_stripe"&&record.status==="confirmed"&&record.order_id===draftId){
+      // A verified webhook may have committed the same purchase during 3DS.
+      ctx.result={orderId:draftId}
+      return
+    }
     if(!finalizing&&record.delivery_deferred===true){
       const delivery=await companyApi(scope,"offerDelivery",{negotiationId:record.id})
       if(delivery.ready!==true||delivery.revision!==record.revision)throw new CommerceError("Review the current delivery before placing this purchase",409)
@@ -49,12 +55,16 @@ export const feature:ServerFeature={request,id:"negotiation",
     const due=Number(object(object(record.commercial_acceptance).snapshot).total??object(record.draft_order).total)
     if(!finalizing&&(!Number.isFinite(due)||due<0))throw new CommerceError("The order total is unavailable.",409)
     const providerId=finalizing||due===0?undefined:input.providerId
-    if(!finalizing&&due>0&&(providerId!=="pp_system_default"||!ctx.extensions.paymentMethods.some(method=>method.id===providerId&&method.kind==="test")))
+    if(!finalizing&&due>0&&!ctx.extensions.paymentMethods.some(method=>method.id===providerId&&((method.kind==="test"&&providerId==="pp_system_default")||(method.kind==="stripe"&&providerId==="pp_stripe_stripe"))))
       throw new CommerceError("Choose an available payment method before ordering.",409)
-    const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision,providerId})
+    const response=await companyApi(scope,"placeNegotiation",{negotiationId:record.id,revision:record.revision,providerId,stripeConfirmed:input.stripeConfirmed===true})
     const proposition=object(response.sales_proposal),placed=object(response.order)
     if(proposition.id!==record.id||proposition.draft_order_id!==draftId)throw new CommerceError("The purchase response does not match this offer. Refresh before trying again.",502)
-    if(placed.id){
+    if(response.payment_session&&providerId==="pp_stripe_stripe"&&!placed.id){
+      const secret=stripeSecret(response.payment_session)
+      if(!secret||input.stripeConfirmed===true)throw new CommerceError("Check your latest card payment before retrying.",409)
+      ctx.result={pending:true,stripeClientSecret:secret}
+    }else if(placed.id){
       if(placed.id!==draftId||proposition.id!==record.id||proposition.status!=="confirmed"||proposition.order_id!==placed.id)throw new CommerceError("Order placement could not be verified. Refresh before trying again.",502)
       ctx.result={orderId:placed.id}
     }else{

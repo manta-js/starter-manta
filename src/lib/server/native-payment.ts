@@ -5,6 +5,8 @@ export function paymentMethods(response: Input, authenticated: boolean): Payment
   return (
     Array.isArray(response.payment_providers) ? response.payment_providers : []
   ).flatMap<PaymentMethod>((p: { id?: unknown }) => {
+    if (p.id === "pp_stripe_stripe" && /^pk_test_[a-zA-Z0-9]+$/.test(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY??""))
+      return [{id:p.id,label:"Card · Stripe",kind:"stripe" as const}]
     if (p.id === "pp_system_default")
       return [
         { id: p.id, label: "System test payment · no card is charged", kind: "test" as const },

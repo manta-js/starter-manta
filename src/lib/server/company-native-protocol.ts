@@ -61,6 +61,20 @@ export function companyRequest(
     case "members":
     case "invitations":
       return { path: `${base}/${operation}`, method: "GET", query: page(input) }
+    case "updateCompany": {
+      const {name,billing_address}=input
+      const fields=["address_1","address_2","city","postal_code","province","country_code","phone"]
+      if(!Object.keys(input).length||Object.keys(input).some(k=>k!=="name"&&k!=="billing_address")
+        ||(name!==undefined&&(typeof name!=="string"||!name.trim()||name.trim().length>200))
+        ||(billing_address!==undefined&&(!billing_address||typeof billing_address!=="object"||Array.isArray(billing_address)
+          ||!Object.keys(billing_address).length||Object.entries(billing_address).some(([k,v])=>!fields.includes(k)
+            ||(v===null?!["address_2","province","phone"].includes(k):typeof v!=="string"||!v.trim()))))){
+        throw new Error("Check the company name and billing address")
+      }
+      return {path:base+"/company",method:"POST",body:{...(name!==undefined?{name}:{}),...(billing_address?{billing_address}:{})}}
+    }
+    case "billingAddress":
+      return {path:base+"/addresses",method:"GET",query:{kind:"billing",limit:1}}
     case "setMemberRole":
       if(input.role!=="admin"&&input.role!=="member")throw new Error("Choose a Company role")
       return {path:`${base}/buyers/${identifier(input.customerId)}/role`,method:"POST",body:{role:input.role}}

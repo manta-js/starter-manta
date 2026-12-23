@@ -42,10 +42,10 @@ export function createActions(context:ClientActionContext){
       try { await mutate(operation, {id, revision: observedRevision, ...(message?.trim() ? {message:message.trim()} : {})}) }
       catch (failure) { await refresh().catch(() => {}); throw failure }
     },
-    placeOffer:async(id:string,revision:number,review?:{delivery:OfferDelivery|null;total:number},providerId?:string)=>{
+    placeOffer:async(id:string,revision:number,review?:{delivery:OfferDelivery|null;total:number},providerId?:string,confirmCard?:import("@/components/stripe-card").ConfirmCard)=>{
       const requestedScope=getScope()
       if(review){
-        if(review.total>0&&providerId!=="pp_system_default")throw new Error("Choose an available payment method before ordering.")
+        if(review.total>0&&providerId!=="pp_system_default"&&!(providerId==="pp_stripe_stripe"&&confirmCard&&current?.extensions?.paymentMethods.some(m=>m.id===providerId&&m.kind==="stripe")))throw new Error("Choose an available payment method before ordering.")
         const original=current?.commercial.find(r=>r.id===id)
         const delivery=review.delivery
         if(!original||original.company!==requestedScope||original.revision!==revision||!original.allowedActions?.includes("accept")||original.paymentOptions?.length||
@@ -58,7 +58,13 @@ export function createActions(context:ClientActionContext){
            (accepted.placement&&!["none","not_started"].includes(accepted.placement.state)))
           throw new Error("Check this proposal again before placing your order. Its terms or ordering permissions have changed.")
       }
-      const reply=await mutate("placeOffer",{id,revision,providerId})
+      let reply=await mutate("placeOffer",{id,revision,providerId})
+      if(reply.result?.stripeClientSecret){
+        if(!confirmCard||providerId!=="pp_stripe_stripe"||getScope()!==requestedScope)throw new Error("Review the payment method again.")
+        await confirmCard(reply.result.stripeClientSecret)
+        if(getScope()!==requestedScope)throw new Error("Workspace changed. Check your orders.")
+        reply=await mutate("placeOffer",{id,revision,providerId,stripeConfirmed:true})
+      }
       if(getScope()!==requestedScope)throw new Error("Your workspace changed. Open the purchase in the current Company.")
       if(reply.result?.orderId)go(href(`/orders/${encodeURIComponent(reply.result.orderId)}`))
       return reply.result

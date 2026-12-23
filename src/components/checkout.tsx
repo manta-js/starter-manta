@@ -61,6 +61,7 @@ type SummaryProps = {
   lines:CartLine[]
   money:(amount:number)=>string
   subtotal?:number
+  discount?:number
   shipping?:number
   tax?:number
   total?:number
@@ -68,7 +69,7 @@ type SummaryProps = {
   totalTestId?:string
 }
 
-export function CheckoutSummary({lines,money,subtotal,shipping,tax,total,provisional,totalTestId}:SummaryProps) {
+export function CheckoutSummary({lines,money,subtotal,discount,shipping,tax,total,provisional,totalTestId}:SummaryProps) {
   const demo=useDemo()
   return <Card className="min-w-0 shadow-none">
     <CardHeader>
@@ -93,6 +94,7 @@ export function CheckoutSummary({lines,money,subtotal,shipping,tax,total,provisi
       <Separator />
       <div className="space-y-3 text-sm tabular-nums">
         {subtotal!=null&&<div className="flex justify-between"><span className="text-muted-foreground">Subtotal</span><span>{money(subtotal)}</span></div>}
+        {discount!=null&&discount>0&&<div className="flex justify-between"><span className="text-muted-foreground">Discount</span><span>{money(-discount)}</span></div>}
         {(shipping!=null||total==null)&&<div className="flex justify-between"><span className="text-muted-foreground">Delivery</span><span>{shipping==null?"Choose delivery":money(shipping)}</span></div>}
         {tax!=null&&<div className="flex justify-between"><span className="text-muted-foreground">Tax</span><span>{money(tax)}</span></div>}
         <Separator />

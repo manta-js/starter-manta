@@ -70,3 +70,13 @@ for(const state of ["converting","reconciliation_required"])test(`an already-con
  const view=render(mapNegotiation({...offer,allowed_actions:{place:false,resume_placement:true},placement:{state,resume_available:true,finalization_available:true,order_id:"draft_a"}},"company_a"))
  assert.equal(view.disabled,false);assert.equal(view.label,"Resume order confirmation");assert.match(view.html,/Order confirmation pending/)
 })
+
+import {showProposalPayment} from "../src/features/negotiation/placement-authority.ts"
+test("approval-aware card entry stays with the acting payer and is absent while a request is pending",()=>{
+ const record={placementActions:["request_approval"]} as CommercialRecord
+ assert.equal(showProposalPayment(record,false,false),true)
+ assert.equal(showProposalPayment(record,true,false),false)
+ assert.equal(showProposalPayment(record,true,true),false)
+ assert.equal(showProposalPayment({...record,placementActions:["place"]},true,true),true)
+ assert.equal(showProposalPayment({...record,placementActions:["resume_placement"],placement:{state:"requires_action",resumeAvailable:true} as CommercialRecord["placement"]},true,true),true)
+})

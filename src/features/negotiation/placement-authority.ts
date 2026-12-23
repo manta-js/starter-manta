@@ -15,3 +15,8 @@ export function nativePlacementView(record:CommercialRecord,observation?:Placeme
  const companyPaymentFlow=!finalizing&&!!record.paymentOptions?.length
  return {placement,finalizing,reconciliation,resume,companyPaymentFlow,canPlace:allowed&&(!reconciliation||(finalizing&&resume))&&!companyPaymentFlow}
 }
+
+/** A member may accept terms before the approver takes over payment. */
+export function showProposalPayment(record:CommercialRecord,approvals:boolean,accepted:boolean){
+ return !approvals||(accepted&&nativePlacementView(record).canPlace)
+}
