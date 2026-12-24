@@ -141,10 +141,11 @@ For CI builds with limited disk space, run `MANTA_BUILD_CACHE=false npm run buil
 
 For HTTPS, set `MANTA_COOKIE_SECURE=true` and `MANTA_PUBLIC_ORIGIN=https://your-store.example` on the deployment server. Configure backend email delivery to use password recovery and invitation emails.
 
-## License
+## Company access in Core
 
-[MIT](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Admins and Members can both place orders in Core. Only an Admin of the selected company can view, create or revoke its invitations in the storefront. An Admin can renew Member invitations. Only the merchant can renew an Admin invitation. Enter the colleague’s email address. Core adds the recipient as a Member after they accept the invitation. There is no role selector on the invitation form.
 
+Under Team, an Admin can choose **Make Admin** or **Make Member** for another buyer. Access applies only to the selected company and never grants merchant dashboard access.
 
 ### Accept Company invitations
 
@@ -158,59 +159,17 @@ MANTA_INVITATION_ACCEPT_URL=https://your-store.example/business-invitation
 
 This is a Core backend setting, independent of the storefront's `MEDUSA_BACKEND_URL`. It is not a token or a `NEXT_PUBLIC` variable. Core appends its private opaque token when issuing a link. The storefront only needs its existing backend/publishable key/region/channel/session configuration. Expired, revoked and previously accepted links use Core's common unavailable response; the page does not claim which of these occurred. Signing in or registering does not itself accept an invitation.
 
-### Optional commerce extensions
+## B2B plugins
 
-The local build selects its plugin adapters. Match that explicit selection with the plugins registered in the backend. A selected plugin missing from the backend produces an explicit error on its journey. Native stock, access, payment availability and Bank operational settings remain backend checks.
-
-Company product minimums are read for the displayed product and aggregate variants already in the cart. Checkout also displays the server's merchandise minimum evaluation. The server revalidates every purchase; the browser display is not permission. Multi-line Company additions use the candidate Core's atomic `{items:[...]}` route; single additions keep the compatible `{variant_id,quantity}` form.
-
-Company Credit is selected explicitly in the Company workspace, with optional amount, available balance, native applied/remaining totals and paginated movement history. Complete the credit choice before preparing payment. Once a native payment attempt exists, credit editing is locked until a controlled backend cancellation; no session is silently deleted. Full credit coverage needs no additional Bank session.
-
-Review order prepares the selected available payment method and binds approval to native totals, delivery, payment session and credit lines. A changed provider or credit state invalidates that approval. Bank instructions/reference and private PDF/PNG/JPEG proof (maximum5MiB) appear after preparation. Proof does not record receipt of funds. Existing Bank Orders retain their authenticated evidence and native received/remaining history after deactivation. Guest Bank checkout is not offered.
-
-All commerce operations go through explicit same-origin BFF actions with httpOnly authentication. Browsers never receive backend auth tokens or choose upstream URLs; proof data is not stored in localStorage. Backend permissions revalidate current Company/Buyer access on each operation.
-
-## Company access in Core
-
-Admins and Members can both place orders in Core. Only an Admin of the selected company can view, create or revoke its invitations in the storefront. An Admin can renew Member invitations. Only the merchant can renew an Admin invitation. Enter the colleague’s email address. Core adds the recipient as a Member after they accept the invitation. There is no role selector on the invitation form.
-
-Under Team, an Admin can choose **Make Admin** or **Make Member** for another buyer. Access applies only to the selected company and never grants merchant dashboard access.
-
-### Existing installations with explicitly configured integrations
-
-The following notes apply only to installations that already use these integrations. Lists and Approvals require matching backend plugins and entries in `next.config.ts` under `manta.plugins`. Rebuild after changing that configuration.
-
-Saved lists support multiple personal lists in mixed commerce, shared company lists and published merchant templates. The Lists settings independently enable these uses. A template can be added directly to the current cart or copied into an independent list. Adding selected lines or the whole list resolves current prices, stock and purchase rules on the backend; the list does not reserve stock or freeze prices.
-
-Purchase quantities use the variant's multiple. A variant sold in twos can be ordered as 2, 4 or 6 units; one red variant and one blue variant do not form a lot of two. Prices and stock remain expressed per unit.
-
-In **Purchase approvals**, a company admin can pick a member and choose unlimited purchases (the default), approval for every order, a per-order limit or a monthly budget. The monthly calculation includes orders and pending payment reservations in the current calendar month (UTC). An order exactly at the limit is allowed. Purchases in a different currency from a monetary limit require review.
-
-When approval is required, the member submits the reviewed cart or accepted proposal. An admin can reject the request or approve it and finish checkout. After a rejection, the requester can read the admin’s optional message in **Purchase approvals** and choose **Open cart** to correct the order. Checkout recalculates whether approval is needed. A new request preserves the previous decision in history. For a negotiated purchase, **View proposal** opens the agreed offer. The order counts toward the requesting member’s spending. Only company admins can see **Team spending**. Configure the matching backend plugin and Core checkout extension before enabling this feature.
-
-### Build-time commerce configuration
-
-`next.config.ts` is the only composition authority. The standalone file has no `manta` key and uses native Medusa B2C. To enable company commerce, add a typed option inside its existing `withManta` wrapper:
+For Medusa 2.25.2 with Manta 1.1.0-beta.8, select these plugins in the CLI or register the matching packages on your backend. In the storefront, set the following field inside `manta` in `next.config.ts` and rebuild. Keep only the IDs installed on your backend.
 
 ```ts
-export default withManta({
-  // Native Next options stay here.
-  /* BEGIN MANTA CONFIG */
-  manta: {
-    commerce: { mode: "mixed" }, // or "b2b_only", matching Core conventions
-    plugins: ["quotation", "sales-proposals", "company-credit", "lists",
-      "sales-representative", "bank-transfer", "documents"],
-    lists: { personal: true, company: true, templates: true },
-  },
-  /* END MANTA CONFIG */
-})
+plugins: ["sales-proposals", "approvals"]
 ```
 
-`MantaConfig` and `MantaPluginId` are exported as types from `scripts/manta-next-config.mjs`. The helper removes `manta` before returning native Next options. Unknown modes, plugin IDs, duplicate selections and invalid list options fail the build. Approvals and Purchase Rules are known optional IDs (`approvals`, `purchase-rules`) and remain excluded from the CLI launch selection. Without Manta configuration, do not set a `b2c` mode: omit the key entirely.
-
-Use `npm run commerce:generate` (`next typegen`) to regenerate `.manta/generated/` through Next's official configuration loader. Tests and type checks use that same command; `next dev` and `next build` trigger the wrapper directly. Optional environment expressions in `next.config.ts` are evaluated for the build. Production `next start` never regenerates composition: changing the source or an environment value requires a rebuild to change the artifact.
-
-To remove Quotation, remove its ID from `manta.plugins` and rebuild. Sales Proposals keeps the shared agreement and native Draft engine. Restore the ID and rebuild to restore its journey. Configure matching backend plugins in `medusa-config.ts`; backend identity, Company access, stock and financial checks remain authoritative. The generated manifest contains only public composition data, never infrastructure URLs or secrets. The former separate storefront configuration file is no longer read.
+- [Sales Proposal](https://mantajs.com/docs/plugins/sales-proposals/) lets buyers request a quote or ask for help with a cart. Open **Proposals** to review offers or request changes.
+- [Approvals](https://mantajs.com/docs/plugins/approvals/) lets a company admin set a per-order limit, monthly budget or mandatory review. Members start without limits. A submitted cart stays separate while the buyer continues shopping.
+- A member can edit a rejected purchase and submit a new request. After approval, the requester or a company admin can check out. Approval alone never charges a card.
 
 ### Test card payments with Stripe
 
@@ -232,3 +191,7 @@ and review the new total at checkout. After approval, the requester or any
 active company admin can place the order once. A member within their limit can pay
 directly. A card decline or an authentication challenge does not authorize
 a second order. Check the existing purchase before retrying.
+
+## License
+
+[MIT](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
