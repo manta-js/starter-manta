@@ -2,7 +2,7 @@
 import {proposalAccountMetric} from "@manta/features.client"
 import {composition} from "@manta/manifest"
 import Link from "next/link"
-import {type ReactNode} from "react"
+import {type ReactNode, useEffect, useRef, useState} from "react"
 import {ArrowRight, Check, ChevronDown, FileText, Handshake, LogOut, MapPin, Package, Repeat2, Search, UserRound, Users, Building2} from "lucide-react"
 import {useDemo} from "@/lib/demo-store"
 import {Button} from "@/components/ui/button"
@@ -80,10 +80,47 @@ function WorkspaceSwitcher() {
     </DropdownMenu>
   )
 }
+function usePendingApprovals() {
+  const demo = useDemo()
+  const enabled = composition.plugins.includes("approvals" as never) &&
+    demo.business && demo.company?.role === "admin" && demo.extensions.approvals?.read
+  const scope = demo.scope
+  const account = demo.customer?.id
+  const api = useRef(demo.approvalAction)
+  const [badge, setBadge] = useState<{scope: string; account: string; count: number}>()
+  useEffect(() => { api.current = demo.approvalAction }, [demo.approvalAction])
+  useEffect(() => {
+    if (!enabled || !account) return
+    let current: AbortController | undefined
+    const refresh = () => {
+      current?.abort()
+      const request = new AbortController()
+      current = request
+      void api.current("index", {status: "pending"}, {signal: request.signal})
+        .then(page => {
+          if (!request.signal.aborted && Number.isSafeInteger(page.count)) {
+            setBadge({scope, account, count: Number(page.count)})
+          }
+        })
+        .catch(() => { if (!request.signal.aborted) setBadge(undefined) })
+    }
+    refresh()
+    window.addEventListener("focus", refresh)
+    window.addEventListener("approval-decision", refresh)
+    return () => {
+      current?.abort()
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("approval-decision", refresh)
+    }
+  }, [enabled, scope, account, demo.pathname])
+  return enabled && badge && badge.scope === scope && badge.account === account ? badge.count : 0
+}
+
 function WorkspaceNavigation() {
   const demo = useDemo()
   const { setOpenMobile } = useSidebar()
-  const reviewCount = proposalAccountMetric(demo.commercial, demo.scope, demo.business && demo.salesProposals)?.value ?? 0
+  const pendingCount = usePendingApprovals()
+  const proposalCount = proposalAccountMetric(demo.commercial, demo.scope, demo.business && demo.salesProposals)?.value ?? 0
   const links = [
     { path: "/catalog", label: "Catalog", icon: Package },
     { path: "/reorder", label: "Reorder", icon: Repeat2 },
@@ -91,14 +128,15 @@ function WorkspaceNavigation() {
     ...(composition.plugins.includes("lists" as never)&&composition.lists.templates?[{path:"/product-lists",label:"Product lists",icon:FileText}]:[]),
     { path: "/orders", label: "Orders", icon: Package },
     ...(composition.plugins.includes("sales-proposals" as never) && demo.salesProposals ? [{ path: "/sales-proposals", label: "Proposals", icon: Handshake }] : []),
+    ...(composition.plugins.includes("approvals" as never)?[{path:"/approvals",label:"Approvals",icon:FileText}]:[]),
     { path: "/settings", label: "Company account", icon: Building2 },
     { path: "/team", label: "Team", icon: Users },
-    ...(composition.plugins.includes("approvals" as never)?[{path:"/approvals",label:"Approvals",icon:FileText}]:[]),
     { path: "/addresses", label: "Addresses", icon: MapPin },
   ]
   return (
     <SidebarMenu>
       {links.map(({ path, label, icon: Icon }) => {
+        const reviewCount = path === "/approvals" ? pendingCount : path === "/sales-proposals" ? proposalCount : 0
         const href = demo.href(path)
         const active =
           demo.pathname === href ||
@@ -114,15 +152,15 @@ function WorkspaceNavigation() {
               <Link
                 href={href}
                 onClick={() => setOpenMobile(false)}
-                aria-description={path === "/sales-proposals" && reviewCount > 0 ? `${reviewCount} ready for review` : undefined}
+                aria-description={reviewCount > 0 ? `${reviewCount} ready for review` : undefined}
                 aria-current={active ? "page" : undefined}
               >
                 <Icon className="size-4" />
                 <span>{label}</span>
-                {path === "/sales-proposals" && reviewCount > 0 && (
+                {reviewCount > 0 && (
                   <span
                     aria-hidden="true"
-                    data-testid="proposal-review-count"
+                    data-testid={path === "/approvals" ? "approval-review-count" : "proposal-review-count"}
                     className={`ms-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums ${active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground"}`}
                   >
                     {reviewCount > 99 ? "99+" : reviewCount}
